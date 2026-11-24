@@ -1,13 +1,11 @@
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, Field
 
 from app.schemas.flights import AirportReference
 
 
 class PlaceSuggestion(BaseModel):
-    model_config = ConfigDict(extra="ignore")
-
     id: str
     type: Literal["airport", "city"]
     name: str

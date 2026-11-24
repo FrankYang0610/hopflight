@@ -1,115 +1,69 @@
-# Multi-Stop Flight Finder — Flight Data API
+# HopFlight API
 
-A small FastAPI service for the **flight-data/API-integration part** of the course project. It searches Duffel, normalizes returned offers and flight segments, and exposes airport/place lookup endpoints.
+The FastAPI service searches Google Flights via SerpApi for one-way itineraries. A separate adapter exposes Duffel offers and place lookups.
 
-> **Important scope note:** Duffel's flight-search API returns bookable offers for a requested origin/destination/date. An offer can already contain multiple segments. This is not a global, downloadable, real-time database of every scheduled flight between every airport. Your teammate's route engine can use the returned segments as inputs, but discovering arbitrary global multi-stop routes may require repeated searches over a selected set of candidate hubs or a separate public timetable dataset. Plan API usage and rate limits accordingly.
+## Running locally
 
-## 1. Requirements
+Set `SERPAPI_API_KEY` in `backend/.env` or the environment. Run from the repository root with uv and Python 3.11 or newer.
 
-- Python 3.11 or newer
-- A Duffel account and a **test-mode** access token
-- Git (recommended)
-
-Duffel API token is read only from the backend environment. Never put it in the Android app or commit it to Git.
-
-## 2. Setup
-
-```bash
-# From the flight_backend directory
-python -m venv .venv
-
-# macOS/Linux
-source .venv/bin/activate
-
-# Windows PowerShell
-# .venv\Scripts\Activate.ps1
-
-pip install -r requirements.txt
-cp .env.example .env
+```sh
+uv venv --python 3.11 backend/.venv
+uv pip install --python backend/.venv/bin/python -r backend/requirements.txt
+backend/.venv/bin/python backend/run.py
 ```
 
-Edit `.env` and set `DUFFEL_API_TOKEN` to your test token. Leave it unset to run the app and explore its health endpoint; provider-backed endpoints will return HTTP 503 until configured.
+The API listens on port 8000. Open the [interactive API reference](http://127.0.0.1:8000/docs) to try the endpoints. Use `--port` to select another port.
 
-## 3. Run the API
+## Planner endpoints
 
-```bash
-uvicorn app.main:app --reload
-```
+| Method | Endpoint | Purpose |
+| --- | --- | --- |
+| GET | `/api/v1/planner/places?query=Unalaska` | Find airport codes by city, airport name or IATA code |
+| GET | `/api/v1/planner/airports?country_code=ZA&limit=25` | Browse airports, following `next_cursor` with `after` |
+| POST | `/api/v1/planner/routes` | Search one-way itineraries and return flight segments, layovers and HKD quotes |
+| GET | `/health` | Check service availability and provider configuration |
 
-- Health: http://127.0.0.1:8000/health
-- Interactive Swagger docs: http://127.0.0.1:8000/docs
-- OpenAPI schema: http://127.0.0.1:8000/openapi.json
-
-## 4. Endpoints
-
-### `POST /api/v1/flights/search`
-
-Example request:
+Example route search
 
 ```json
 {
-  "origin": "HKG",
-  "destination": "UNK",
+  "origin": "Hong Kong",
+  "destination": "Ushuaia",
   "departure_date": "2026-12-15",
-  "passengers": [{ "type": "adult" }],
-  "cabin_class": "economy",
-  "max_connections": 2,
-  "supplier_timeout_ms": 20000
+  "max_connections": 4,
+  "adults": 1,
+  "cabin_class": "economy"
 }
 ```
 
-- `origin` and `destination` can be airport or city IATA codes supported by Duffel.
-- Passengers must provide exactly one of `type` or `age`. For travellers under 18, provide their age.
-- `max_connections=0` asks Duffel for direct flights only; `1` permits one connection, etc.
-- The API returns **offers**, each containing slices and one or more segments.
-- All normalized segment timestamps are timezone-aware UTC datetimes. Duffel's local timestamps are interpreted using the origin/destination airport time zone.
+Choose a departure date that is today or later at the origin for a live search. The planner accepts up to six connections. Exact city names expand to airports in that city. For ambiguous cities in multiple countries select a specific airport.
 
-### `GET /api/v1/places/suggestions?query=heathrow`
+## Flight search
 
-Returns city/airport suggestions for an autocomplete field.
+The [SerpApi Google Flights API](https://serpapi.com/google-flights-api) receives one whole-trip request for the selected date, cabin and party. We combine its best and other results, keep the cheapest quote for identical flights, and apply the selected stop limit. Each flight retains its local departure and arrival dates and times. The map follows the reported flights, including itineraries with an airport change.
 
-### `GET /api/v1/airports?country_code=US&limit=100`
+If the whole-trip search succeeds but returns no eligible itinerary, the planner can try separate tickets through one gateway serving the destination. It looks up the inbound ticket and checks up to two local departure dates for the onward ticket. The flights must meet at the same airport with 90 minutes to 18 hours between tickets and satisfy the overall stop limit. This costs at most three extra searches. Provider errors and nonstop-only queries do not trigger separate-ticket searches.
 
-Returns one page of airports. If `next_cursor` is non-null, pass it as `after` to fetch the next page.
+The [airport directory](https://github.com/Jonty/airline-route-data) supplies city lookups, coordinates, time zones and possible gateways. The backend caches it for 15 minutes and revalidates it using its ETag. Flight dates, times and fares come from SerpApi.
 
-## 5. Important data-model rule for Person 2
+## Optional Duffel adapter
 
-A `FlightSegment` represents one physical flight leg, but **does not contain a price**. `FlightOffer.total_amount` is the total price for the entire offer (which may contain multiple segments). Do not copy that offer total onto every segment or sum it repeatedly. If the graph algorithm needs standalone leg prices, those must come from separate one-way/direct offers or another pricing source.
+Set `DUFFEL_API_TOKEN` in the server process or in an ignored `backend/.env` file to enable the original endpoints. `backend/.env.example` documents the settings.
 
-The shared models are in `app/schemas/flights.py`. Please agree with your teammate before renaming fields; both modules should import the same Pydantic classes.
+| Method | Endpoint | Purpose |
+| --- | --- | --- |
+| POST | `/api/v1/flights/search` | Normalize Duffel offers, slices and flight segments |
+| GET | `/api/v1/places/suggestions?query=heathrow` | Request Duffel place suggestions |
+| GET | `/api/v1/airports?country_code=US&limit=100` | Browse the Duffel airport catalogue |
 
-## 6. Project structure
+A Duffel fare applies to its complete offer. Segments retain individual departure and arrival times. The response preserves the test/live mode. See the [Duffel offer request reference](https://duffel.com/docs/api/v2/offer-requests) and [split-ticket guide](https://duffel.com/docs/guides/selling-split-ticket-itineraries).
 
-```text
-app/
-├── main.py                    # FastAPI app and lifecycle
-├── api/
-│   ├── dependencies.py        # Shared service dependencies
-│   └── routes.py              # HTTP endpoints
-├── core/
-│   └── config.py              # Environment configuration
-├── schemas/
-│   ├── flights.py             # Shared flight request/response models
-│   └── places.py              # Place suggestion models
-└── services/
-    ├── duffel_client.py       # HTTPX wrapper for Duffel v2
-    ├── flight_service.py      # Search and airport application logic
-    ├── place_service.py      # Place suggestion logic
-    └── normalizer.py          # Duffel response -> project schema
+## Tests
+
+From the repository root:
+
+```sh
+backend/.venv/bin/python -m pytest -q backend/tests
 ```
 
-## 7. Tests
-
-```bash
-pytest -q
-```
-
-The included tests cover duration parsing, time-zone normalization, offer pricing semantics, and place normalization. They do not make live Duffel requests.
-
-## 8. Before submitting the project
-
-- Add tests around mocked Duffel HTTP responses and API error handling.
-- Review Duffel's current access, usage limits, and test-mode availability.
-- Consider caching airport/place lookups to avoid unnecessary provider calls.
-- Keep the token in `.env` locally and in environment variables when deployed.
-- Check the current Duffel documentation before relying on an endpoint or response field: https://duffel.com/docs/api/v2/offer-requests
+The tests use mocked supplier responses for flight searches, airport data and Duffel offers.

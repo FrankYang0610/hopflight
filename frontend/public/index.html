@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#679bc4" />
+    <title>HopFlight · Flight Console</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='11' fill='%230e72c8'/%3E%3Ctext x='6' y='36' font-size='34' fill='white'%3E✈%3C/text%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="vendor/leaflet/leaflet.css" />
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="vendor/leaflet/leaflet.js"></script>
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <header class="toolbar">
+      <div class="brand">
+        <div class="app-icon" aria-hidden="true"><i>✈</i></div>
+        <h1>HopFlight</h1>
+      </div>
+      <nav aria-label="Console tools">
+        <button id="flight-tab" aria-current="page"><i data-icon="plane"></i>Flight search</button>
+        <button id="airport-tab"><i data-icon="tower"></i>Airports</button>
+        <button id="trips-tab"><i data-icon="list"></i>My trips</button>
+      </nav>
+      <button id="health-open" class="status-btn" title="View backend health">
+        <span class="lamp"></span><span id="health-label">Connecting…</span>
+      </button>
+    </header>
+    <main>
+      <div class="workspace" id="flight-panel">
+        <aside class="sidebar" aria-label="Flight search options">
+          <form id="flight-form">
+            <div class="fields">
+              <div class="field">
+                <label for="source">Search mode</label>
+                <select id="source">
+                  <option value="planner">Google Flights</option>
+                  <option value="duffel">Duffel API test</option>
+                </select>
+              </div>
+              <div class="places">
+                <div class="field place" id="from-field">
+                  <label for="from">From</label>
+                  <div class="place-box">
+                    <input
+                      id="from"
+                      placeholder="City or airport"
+                      autocomplete="off"
+                      spellcheck="false"
+                      role="combobox"
+                      aria-controls="from-list"
+                      aria-expanded="false"
+                      aria-autocomplete="list"
+                      required
+                    />
+                    <span id="from-code"></span>
+                  </div>
+                  <ul id="from-list" class="suggest" role="listbox" hidden></ul>
+                </div>
+                <button class="swap" id="swap" type="button" title="Swap airports" aria-label="Swap airports">
+                  <i data-icon="swap"></i>
+                </button>
+                <div class="field place" id="to-field">
+                  <label for="to">To</label>
+                  <div class="place-box">
+                    <input
+                      id="to"
+                      placeholder="City or airport"
+                      autocomplete="off"
+                      spellcheck="false"
+                      role="combobox"
+                      aria-controls="to-list"
+                      aria-expanded="false"
+                      aria-autocomplete="list"
+                      required
+                    />
+                    <span id="to-code"></span>
+                  </div>
+                  <ul id="to-list" class="suggest" role="listbox" hidden></ul>
+                </div>
+              </div>
+              <div class="field">
+                <label for="departure">Departure date</label>
+                <input id="departure" type="date" required />
+              </div>
+              <div class="duo">
+                <div class="field">
+                  <label for="guests">Adults</label>
+                  <select id="guests"></select>
+                </div>
+                <div class="field">
+                  <label for="stops">Max. stops</label>
+                  <select id="stops">
+                    <option value="0">Nonstop</option>
+                    <option value="1">1 stop</option>
+                    <option value="2">2 stops</option>
+                    <option value="3">3 stops</option>
+                    <option value="4" selected>4 stops</option>
+                    <option value="5">5 stops</option>
+                    <option value="6">6 stops</option>
+                  </select>
+                </div>
+              </div>
+              <div class="field">
+                <label for="cabin">Cabin class</label>
+                <select id="cabin">
+                  <option value="economy">Economy</option>
+                  <option value="premium_economy">Premium economy</option>
+                  <option value="business">Business</option>
+                  <option value="first">First</option>
+                </select>
+              </div>
+            </div>
+            <button class="aqua primary" id="search" type="submit">
+              <i data-icon="search"></i><span>Search flights</span>
+            </button>
+          </form>
+        </aside>
+        <section class="workspace-main" aria-labelledby="route-heading" tabindex="0">
+          <div class="route-heading">
+            <h2 id="route-heading">Origin <span>→</span> Destination</h2>
+            <span class="trip-type">One-way</span>
+          </div>
+          <section class="map-card" aria-labelledby="map-title">
+            <div class="map-band">
+              <h3 id="map-title"><i data-icon="globe"></i> Route map</h3>
+              <button id="fit" class="mini"><i data-icon="fit"></i> Fit route</button>
+            </div>
+            <div class="atlas">
+              <div id="map" role="region" aria-label="Route map"></div>
+              <div class="compass" aria-hidden="true"><b>N</b><i></i></div>
+              <div class="zoom">
+                <button id="zoom-in" aria-label="Zoom in">+</button>
+                <button id="zoom-out" aria-label="Zoom out">−</button>
+              </div>
+            </div>
+          </section>
+          <section id="flight-results" class="results" aria-labelledby="results-title" hidden>
+            <div class="results-head">
+              <h3 id="results-title"><i data-icon="list"></i> Flight results</h3>
+              <span id="offer-count"></span>
+            </div>
+            <div id="results" aria-live="polite"></div>
+          </section>
+        </section>
+      </div>
+      <section id="trips-panel" class="airport-panel" hidden>
+        <h2>My trips</h2>
+        <div id="saved-trips"></div>
+      </section>
+      <section id="airport-panel" class="airport-panel" hidden>
+        <h2>Airport directory</h2>
+        <form id="airport-form">
+          <div class="field">
+            <label for="country">Country code</label>
+            <input id="country" placeholder="Country code" maxlength="2" pattern="[a-zA-Z]{2}" autocomplete="off" />
+          </div>
+          <div class="field">
+            <label for="limit">Page size</label>
+            <select id="limit">
+              <option>10</option>
+              <option selected>25</option>
+              <option>50</option>
+              <option>100</option>
+            </select>
+          </div>
+          <button class="aqua primary" type="submit"><i data-icon="search"></i>Find airports</button>
+        </form>
+        <div id="airports" aria-live="polite"></div>
+        <button class="mini" id="more" hidden>Load more airports</button>
+      </section>
+    </main>
+    <footer id="status" role="status" hidden></footer>
+    <dialog id="health-dialog">
+      <div class="dialog-head">
+        <h2>Backend health</h2>
+        <button class="mini" id="health-close">Close</button>
+      </div>
+      <p id="health-detail"></p>
+      <button class="mini" id="health-refresh">Refresh status</button>
+    </dialog>
+  </body>
+</html>

@@ -2,7 +2,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 CabinClass = Literal["economy", "premium_economy", "business", "first"]
 PassengerType = Literal["adult", "child", "infant_without_seat", "infant_with_seat"]
@@ -22,8 +22,8 @@ class PassengerInput(BaseModel):
 
 
 class FlightSearchRequest(BaseModel):
-    origin: str = Field(min_length=3, max_length=3, examples=["HKG"])
-    destination: str = Field(min_length=3, max_length=3, examples=["UNK"])
+    origin: str = Field(min_length=3, max_length=3)
+    destination: str = Field(min_length=3, max_length=3)
     departure_date: date
     passengers: list[PassengerInput] = Field(
         default_factory=lambda: [PassengerInput(type="adult")], min_length=1, max_length=9
@@ -48,8 +48,6 @@ class FlightSearchRequest(BaseModel):
 
 
 class AirportReference(BaseModel):
-    model_config = ConfigDict(extra="ignore")
-
     id: str | None = None
     iata_code: str
     name: str | None = None
@@ -61,16 +59,12 @@ class AirportReference(BaseModel):
 
 
 class CarrierReference(BaseModel):
-    model_config = ConfigDict(extra="ignore")
-
     name: str | None = None
     iata_code: str | None = None
 
 
 class FlightSegment(BaseModel):
     """One aircraft leg. It deliberately has no segment-level fare."""
-
-    model_config = ConfigDict(extra="ignore")
 
     id: str
     origin: AirportReference
@@ -90,8 +84,6 @@ class FlightSegment(BaseModel):
 class FlightSlice(BaseModel):
     """A requested journey leg, which may contain one or more flight segments."""
 
-    model_config = ConfigDict(extra="ignore")
-
     id: str | None = None
     origin: AirportReference | None = None
     destination: AirportReference | None = None
@@ -103,26 +95,18 @@ class FlightSlice(BaseModel):
 class FlightOffer(BaseModel):
     """A priceable offer; its total price applies to the entire offer."""
 
-    model_config = ConfigDict(extra="ignore")
-
     id: str
     total_amount: Decimal
     total_currency: str
     expires_at: datetime | None = None
+    live_mode: bool | None = None
     owner_name: str | None = None
     slices: list[FlightSlice] = Field(default_factory=list)
-
-    @property
-    def segment_count(self) -> int:
-        return sum(len(item.segments) for item in self.slices)
-
-    @property
-    def connection_count(self) -> int:
-        return sum(max(0, len(item.segments) - 1) for item in self.slices)
 
 
 class FlightSearchResponse(BaseModel):
     provider: Literal["duffel"] = "duffel"
+    live_mode: bool | None = None
     offer_request_id: str
     origin: str
     destination: str

@@ -17,10 +17,7 @@ async def test_create_offer_request_sends_expected_duffel_v2_request():
         captured["json"] = json.loads(request.content)
         return httpx.Response(200, json={"data": {"id": "orq_mock", "offers": []}})
 
-    http = httpx.AsyncClient(
-        base_url="https://api.duffel.com",
-        transport=httpx.MockTransport(handler),
-    )
+    http = httpx.AsyncClient(base_url="https://api.duffel.com", transport=httpx.MockTransport(handler))
     client = DuffelClient(token="duffel_test_fake", http_client=http)
     try:
         response = await client.create_offer_request(
@@ -38,7 +35,7 @@ async def test_create_offer_request_sends_expected_duffel_v2_request():
     assert response["data"]["id"] == "orq_mock"
     assert captured["method"] == "POST"
     assert "/air/offer_requests" in captured["url"]
-    assert "max_connections=2" in captured["url"]
+    assert captured["json"]["data"]["max_connections"] == 2
     assert captured["headers"]["authorization"] == "Bearer duffel_test_fake"
     assert captured["headers"]["duffel-version"] == "v2"
     assert captured["json"]["data"]["slices"][0] == {

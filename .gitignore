@@ -225,3 +225,9 @@ playground.xcworkspace
 
 # Swift Package Manager
 # Package.resolved
+
+# Ruff's local analysis cache
+.ruff_cache/
+
+# Superseded raster basemap from the original console
+/frontend/public/map/earth.webp

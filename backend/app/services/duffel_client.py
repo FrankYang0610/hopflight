@@ -8,7 +8,6 @@ class DuffelError(Exception):
 
     def __init__(self, message: str, status_code: int = 502, request_id: str | None = None):
         super().__init__(message)
-        self.message = message
         self.status_code = status_code
         self.request_id = request_id
 
@@ -30,17 +29,12 @@ class DuffelClient:
         http_client: httpx.AsyncClient | None = None,
     ) -> None:
         self.token = token
-        self.base_url = base_url.rstrip("/")
         self.version = version
         self._owns_client = http_client is None
         self.http = http_client or httpx.AsyncClient(
-            base_url=self.base_url,
+            base_url=base_url,
             timeout=httpx.Timeout(timeout_seconds),
-            headers={
-                "Accept": "application/json",
-                "Content-Type": "application/json",
-                "Accept-Encoding": "gzip",
-            },
+            headers={"Accept": "application/json", "Content-Type": "application/json", "Accept-Encoding": "gzip"},
         )
 
     async def aclose(self) -> None:
@@ -60,33 +54,20 @@ class DuffelClient:
     ) -> dict[str, Any]:
         payload = {
             "data": {
-                "slices": [
-                    {
-                        "origin": origin,
-                        "destination": destination,
-                        "departure_date": departure_date,
-                    }
-                ],
+                "slices": [{"origin": origin, "destination": destination, "departure_date": departure_date}],
                 "passengers": passengers,
                 "cabin_class": cabin_class,
+                "max_connections": max_connections,
             }
         }
-        params = {
-            "return_offers": "true",
-            "max_connections": max_connections,
-            "supplier_timeout": supplier_timeout_ms,
-        }
+        params = {"return_offers": "true", "supplier_timeout": supplier_timeout_ms}
         return await self._request("POST", "/air/offer_requests", params=params, json=payload)
 
     async def suggest_places(self, query: str) -> dict[str, Any]:
         return await self._request("GET", "/places/suggestions", params={"query": query})
 
     async def list_airports(
-        self,
-        *,
-        limit: int = 50,
-        country_code: str | None = None,
-        after: str | None = None,
+        self, *, limit: int = 50, country_code: str | None = None, after: str | None = None
     ) -> dict[str, Any]:
         params: dict[str, Any] = {"limit": limit}
         if country_code:
@@ -99,10 +80,7 @@ class DuffelClient:
         if not self.token:
             raise DuffelNotConfiguredError()
 
-        headers = {
-            "Authorization": f"Bearer {self.token}",
-            "Duffel-Version": self.version,
-        }
+        headers = {"Authorization": f"Bearer {self.token}", "Duffel-Version": self.version}
         try:
             response = await self.http.request(method, path, headers=headers, **kwargs)
         except httpx.TimeoutException as exc:
@@ -112,7 +90,6 @@ class DuffelClient:
 
         request_id = response.headers.get("x-request-id")
         if response.is_error:
-            # Avoid returning raw provider payloads, which may contain unnecessary details.
             try:
                 body = response.json()
                 provider_message = body.get("errors", [{}])[0].get("message")
