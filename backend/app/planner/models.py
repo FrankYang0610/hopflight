@@ -17,9 +17,12 @@ class PlannerQuery(BaseModel):
 class Flight(BaseModel):
     origin: str
     destination: str
+    origin_name: str | None = None
+    destination_name: str | None = None
     departure_local: datetime
     arrival_local: datetime
     airline: str
+    operating_airline: str | None = None
     number: str
 
 

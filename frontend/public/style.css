@@ -530,9 +530,10 @@ button:active:not(:disabled) { filter: brightness(0.94); }
   color: #536777;
   font-size: 0.79rem;
 }
-.leg strong {
+.leg-heading {
   color: #294b65;
   font-size: 0.87rem;
+  overflow-wrap: anywhere;
 }
 #status {
   padding: 4px 16px;

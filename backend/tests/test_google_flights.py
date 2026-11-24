@@ -73,6 +73,11 @@ def test_complete_trip_uses_one_search_and_preserves_segments(search):
         750,
         [{"id": "SEA", "duration": 135}],
     )
+    outbound, onward = f["flights"]
+    outbound["departure_airport"]["name"] = "Hong Kong International Airport"
+    outbound["arrival_airport"]["name"] = "Seattle-Tacoma International Airport"
+    outbound.update(airline="Alaska", plane_and_crew_by="Horizon Air")
+    onward["airline"] = "Alaska"
     same_flights = {**f, "price": 1800}
     response, calls = search(
         lambda _: success(best_flights=[same_flights], other_flights=[f]),
@@ -100,6 +105,11 @@ def test_complete_trip_uses_one_search_and_preserves_segments(search):
     assert item["total"] == 1600 and item["separate_at"] is None
     assert item["layover_minutes"] == [135]
     assert item["flights"][0]["arrival_local"].endswith("08:00:00")
+    first, second = item["flights"]
+    assert first["origin_name"] == "Hong Kong International Airport"
+    assert first["destination_name"] == "Seattle-Tacoma International Airport"
+    assert first["operating_airline"] == "Horizon Air" and first["airline"] == "Alaska"
+    assert second["operating_airline"] is None and second["airline"] == "Alaska"
 
 
 def test_empty_search_tries_gateway_and_checks_its_local_date(search):

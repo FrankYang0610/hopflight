@@ -22,9 +22,12 @@ def read_itinerary(raw: dict) -> Itinerary:
         Flight(
             origin=leg["departure_airport"]["id"],
             destination=leg["arrival_airport"]["id"],
+            origin_name=leg["departure_airport"].get("name"),
+            destination_name=leg["arrival_airport"].get("name"),
             departure_local=leg["departure_airport"]["time"],
             arrival_local=leg["arrival_airport"]["time"],
             airline=leg.get("airline", ""),
+            operating_airline=leg.get("plane_and_crew_by"),
             number=leg.get("flight_number", ""),
         )
         for leg in raw["flights"]

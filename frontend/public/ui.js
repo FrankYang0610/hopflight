@@ -31,11 +31,26 @@ export function el(tag, text, cls) {
   if (cls) node.className = cls;
   return node;
 }
+export function airportLabel(code, name) {
+  const label = el("span");
+  label.append(el("strong", code));
+  if (name && name !== code) label.append(` (${name})`);
+  return label;
+}
+export function flightHeading(origin, destination, number, operator) {
+  const heading = el("div", null, "leg-heading");
+  heading.append(origin, " → ", destination);
+  if (number) heading.append(" · ", el("strong", number));
+  if (operator) heading.append(" · Operated by ", el("strong", operator));
+  return heading;
+}
 export function offerCard(title, meta, price, body) {
   const card = el("details", null, "offer");
   card.name = "flight-offers";
   const summary = el("summary");
-  summary.append(el("strong", title), el("span", meta, "meta"), el("b", price));
+  const description = el("span", null, "meta");
+  description.append(meta);
+  summary.append(el("strong", title), description, el("b", price));
   card.append(summary, body);
   return card;
 }

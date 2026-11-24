@@ -1,4 +1,4 @@
-import { $, api, el, offerCard } from "./ui.js";
+import { $, airportLabel, api, el, flightHeading, offerCard } from "./ui.js";
 import { duration, flightTimes } from "./flight-format.js";
 import { checkout } from "./trips.js";
 
@@ -20,27 +20,31 @@ function flightCard(item, places, map) {
   if (item.separate_at != null) meta.push("Separate tickets");
 
   const body = el("div", null, "legs");
+  const airport = (code, name) => airportLabel(code, name || places[code]?.name);
   for (const [i, flight] of flights.entries()) {
     const row = el("div", null, "leg");
+    const origin = airport(flight.origin, flight.origin_name);
+    const destination = airport(flight.destination, flight.destination_name);
     if (i) {
-      const arrival = flights[i - 1].destination;
-      let label =
-        arrival !== flight.origin
-          ? "Change airports: " + arrival + " → " + flight.origin
-          : (item.separate_at === i ? "Self-transfer at " : "Layover at ") + arrival;
+      const previous = flights[i - 1];
+      const transfer = el("span");
+      if (previous.destination !== flight.origin) {
+        transfer.append("Change airports: ", airport(previous.destination, previous.destination_name), " → ");
+      } else {
+        transfer.append(item.separate_at === i ? "Self-transfer at " : "Layover at ");
+      }
+      transfer.append(origin.cloneNode(true));
       const minutes = item.layover_minutes[i - 1];
-      if (minutes != null) label += " · " + duration(minutes);
-      row.append(el("span", label));
+      if (minutes != null) transfer.append(" · " + duration(minutes));
+      row.append(transfer);
     }
-    const label = [flight.origin + " → " + flight.destination, flight.number, flight.airline]
-      .filter(Boolean)
-      .join(" · ");
-    row.append(el("strong", label), el("span", flightTimes(flight)));
+    const heading = flightHeading(origin, destination, flight.number, flight.operating_airline || flight.airline);
+    row.append(heading, el("span", flightTimes(flight, places)));
     body.append(row);
   }
   if (item.total != null) {
     const save = el("button", "Simulated checkout", "mini");
-    save.onclick = () => checkout(item, route);
+    save.onclick = () => checkout(item, route, places);
     body.append(save);
   }
   const card = offerCard(route, meta.join(" · "), price, body);

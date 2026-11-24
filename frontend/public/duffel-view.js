@@ -1,4 +1,4 @@
-import { $, el, notice, offerCard } from "./ui.js";
+import { $, airportLabel, el, flightHeading, notice, offerCard } from "./ui.js";
 import { time } from "./flight-format.js";
 export function renderOffers(data, map, locate) {
   const offers = data.offers;
@@ -36,13 +36,18 @@ export function renderOffers(data, map, locate) {
       : "Itinerary";
     const segmentLabel = sandbox ? "simulated segment" : "segment";
     const countLabel = segments.length ? segments.length + " " + segmentLabel + (segments.length === 1 ? "" : "s") : "";
-    const meta = [offer.owner_name, countLabel].filter(Boolean).join(" · ");
+    const meta = document.createDocumentFragment();
+    if (offer.owner_name) meta.append(el("strong", offer.owner_name));
+    if (offer.owner_name && countLabel) meta.append(" · ");
+    meta.append(countLabel);
     const details = el("div", null, "legs");
     for (const s of segments) {
       const row = el("div", null, "leg");
       const flight = s.marketing_flight_number || s.operating_flight_number;
+      const origin = airportLabel(s.origin.iata_code, s.origin.name);
+      const destination = airportLabel(s.destination.iata_code, s.destination.name);
       row.append(
-        el("strong", [s.origin.iata_code + " → " + s.destination.iata_code, flight].filter(Boolean).join(" · ")),
+        flightHeading(origin, destination, flight, s.operating_carrier?.name),
         el("span", time(s.departure_time, s.origin.time_zone) + " → " + time(s.arrival_time, s.destination.time_zone)),
       );
       details.append(row);

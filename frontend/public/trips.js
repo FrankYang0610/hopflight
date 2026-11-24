@@ -1,5 +1,5 @@
-import { $, el } from "./ui.js";
-import { time, flightTimes } from "./flight-format.js";
+import { $, airportLabel, el, flightHeading } from "./ui.js";
+import { flightTimes, time } from "./flight-format.js";
 
 const KEY = "hopflight.trips.v1";
 function saved() {
@@ -16,7 +16,7 @@ function saved() {
     return [];
   }
 }
-export function checkout(option, route) {
+export function checkout(option, route, places) {
   const dialog = el("dialog");
   const title = el("h2", "Simulated checkout");
   dialog.append(
@@ -31,7 +31,9 @@ export function checkout(option, route) {
   const confirm = el("button", "Confirm demo booking", "mini");
   const cancel = el("button", "Cancel", "mini");
   confirm.onclick = () => {
-    const entry = { id: crypto.randomUUID(), route, option };
+    const codes = new Set(option.flights.flatMap((f) => [f.origin, f.destination]));
+    const tripPlaces = Object.fromEntries([...codes].map((code) => [code, places[code]]));
+    const entry = { id: crypto.randomUUID(), route, option, places: tripPlaces };
     try {
       localStorage.setItem(KEY, JSON.stringify([entry, ...saved()]));
       dialog.replaceChildren(
@@ -67,12 +69,23 @@ export function renderTrips() {
     const body = el("div", null, "legs");
     body.append(el("strong", "Demo booking " + id.slice(0, 8).toUpperCase()));
     if (option.flights) {
-      for (const f of option.flights) body.append(el("p", f.origin + " → " + f.destination + " · " + flightTimes(f)));
+      for (const f of option.flights) {
+        const origin = airportLabel(f.origin, f.origin_name || places?.[f.origin]?.name);
+        const destination = airportLabel(f.destination, f.destination_name || places?.[f.destination]?.name);
+        const row = el("div", null, "leg");
+        row.append(flightHeading(origin, destination, f.number, f.operating_airline || f.airline));
+        row.append(el("span", flightTimes(f, places)));
+        body.append(row);
+      }
     } else {
       for (const ticket of option.tickets) {
         const departure = time(ticket.departs, places[ticket.origin]?.time_zone);
         const arrival = time(ticket.arrives, places[ticket.destination]?.time_zone);
-        body.append(el("p", `${ticket.origin} → ${ticket.destination} · ${departure} – ${arrival}`));
+        const origin = airportLabel(ticket.origin, places[ticket.origin]?.name);
+        const destination = airportLabel(ticket.destination, places[ticket.destination]?.name);
+        const row = el("p");
+        row.append(origin, " → ", destination, ` · ${departure} – ${arrival}`);
+        body.append(row);
       }
     }
     details.append(body);
