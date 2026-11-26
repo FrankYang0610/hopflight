@@ -4,13 +4,7 @@
 
 Open `android/` in Android Studio and run the app on a device or emulator. Airport suggestions and the route map work without Cloud Run credentials.
 
-The flight search API is deployed in Hong Kong. `PlannerApi.kt` already points to the active service.
-
-```kotlin
-private val base = "https://hopflight-api-411750161516.asia-east2.run.app/api/v1/planner/"
-```
-
-**Live flight searches require additional authentication setup.** For `POST /api/v1/planner/routes`, Cloud Run expects an `Authorization: Bearer <ID_TOKEN>` header from an identity with Cloud Run Invoker access (`roles/run.invoker`). The current Android client sends this request without a token and receives `403 Forbidden`. The SerpApi key stays on the backend. To verify access with an authorized Google account, use the health check in the [backend deployment guide](backend/README.md#deploying-to-cloud-run-in-hong-kong).
+Flight search is deployed in Hong Kong on Cloud Run. The Android app uses Firebase App Check to access the private backend and displays fares, connections and route maps. To search from a new emulator, follow the [Android setup](android/README.md#firebase-app-check).
 
 ## Run the web app locally
 

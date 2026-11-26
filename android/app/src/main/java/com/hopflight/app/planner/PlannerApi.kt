@@ -1,10 +1,13 @@
 package com.hopflight.app.planner
 
+import com.google.firebase.FirebaseException
+import com.google.firebase.appcheck.FirebaseAppCheck
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.tasks.await
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.MediaType.Companion.toMediaType
@@ -24,14 +27,21 @@ private fun JSONObject.airport(code: String = getString("iata_code")) = Airport(
 )
 
 object PlannerApi {
-    private val base = "https://hopflight-api-411750161516.asia-east2.run.app/api/v1/planner/"
+    private const val SEARCH_URL = "https://hopflight-mobile-411750161516.asia-east2.run.app/api/v1/planner/routes"
     private val client = OkHttpClient.Builder().readTimeout(400, TimeUnit.SECONDS).followRedirects(false).build()
 
     suspend fun search(query: FlightQuery): List<Itinerary> {
         val body = JSONObject().put("origin", query.from!!.code).put("destination", query.to!!.code)
             .put("departure_date", query.date.toString()).put("adults", query.adults)
             .put("cabin_class", query.cabin.apiValue).put("max_connections", query.stops)
-        val post = Request.Builder().url(base + "routes").post(body.toString().toRequestBody("application/json".toMediaType())).build()
+        val token = try {
+            FirebaseAppCheck.getInstance().getAppCheckToken(false).await().token
+        } catch (error: FirebaseException) {
+            throw IOException("App verification failed. Flight search requires a verified installation.", error)
+        }
+        val post = Request.Builder().url(SEARCH_URL)
+            .header("X-Firebase-AppCheck", token)
+            .post(body.toString().toRequestBody("application/json".toMediaType())).build()
         return readItineraries(request(post))
     }
 
@@ -45,7 +55,6 @@ object PlannerApi {
             override fun onResponse(call: Call, response: Response) {
                 try {
                     response.use {
-                        if (it.code == 401 || it.code == 403) throw IOException("The flight service requires authorized app access.")
                         val text = it.body?.string().orEmpty()
                         if (!it.isSuccessful) {
                             val detail = runCatching { JSONObject(text).opt("detail") as? String }.getOrNull()

@@ -45,7 +45,27 @@ service_url=$(gcloud run services describe hopflight-api --project "$project_id"
 curl -fsS -H "Authorization: Bearer $(gcloud auth print-identity-token)" "$service_url/health"
 ```
 
-The deployed service URL is the Android API base URL. For a public demo, enable public access in Cloud Run after setting an application-level limit on flight searches to protect the shared SerpApi quota. [Cloud Run source deployment](https://docs.cloud.google.com/run/docs/quickstarts/build-and-deploy/deploy-python-fastapi-service) · [Secret Manager access](https://docs.cloud.google.com/run/docs/configuring/services/secrets)
+## Android access to the private backend
+
+The mobile gateway exposes `POST /api/v1/planner/routes`. It verifies the Firebase App Check token and the Android app ID, then uses its own Cloud Run identity to call that one route. The gateway needs the Invoker role on the private backend. The SerpApi secret remains with the backend.
+
+To deploy the gateway from the repository root, use the same Cloud project and region as the backend. Register the Android app in Firebase first and copy its app ID from Project settings. The Firebase project can be separate from the Cloud Run project.
+
+```sh
+firebase_project="YOUR_FIREBASE_PROJECT_ID"
+android_app_id="YOUR_FIREBASE_ANDROID_APP_ID"
+gateway_account="hopflight-mobile@${project_id}.iam.gserviceaccount.com"
+backend_url=$(gcloud run services describe hopflight-api --project "$project_id" --region "$region" --format='value(status.url)')
+gcloud iam service-accounts create hopflight-mobile --display-name="HopFlight mobile gateway" --project "$project_id"
+gcloud run services add-iam-policy-binding hopflight-api --project "$project_id" --region "$region" \
+  --member="serviceAccount:$gateway_account" --role=roles/run.invoker
+gcloud run deploy hopflight-mobile --source ./gateway --project "$project_id" --region "$region" \
+  --service-account "$gateway_account" --allow-unauthenticated --min 0 --max 1 \
+  --cpu 1 --memory 512Mi --concurrency 8 --timeout 400 \
+  --set-env-vars "FIREBASE_PROJECT_ID=$firebase_project,ANDROID_FIREBASE_APP_ID=$android_app_id,BACKEND_URL=$backend_url"
+```
+
+Use the gateway's HTTPS URL for Android. A POST without the `X-Firebase-AppCheck` header should return HTTP 401. The original backend URL continues to require Cloud Run IAM authorization. [Firebase App Check verification](https://firebase.google.com/docs/app-check/custom-resource-backend) · [Cloud Run service-to-service authentication](https://docs.cloud.google.com/run/docs/authenticating/service-to-service)
 
 ## Planner endpoints
 
