@@ -14,6 +14,39 @@ backend/.venv/bin/python backend/run.py
 
 The API listens on port 8000. Open the [interactive API reference](http://127.0.0.1:8000/docs) to try the endpoints. Use `--port` to select another port.
 
+## Deploying to Cloud Run in Hong Kong
+
+Run these commands from the repository root with a billing-enabled Google Cloud project. First enable the APIs and create a service account for the backend.
+
+```sh
+project_id="YOUR_PROJECT_ID"
+region="asia-east2"
+runtime_account="hopflight-api@${project_id}.iam.gserviceaccount.com"
+gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com secretmanager.googleapis.com iam.googleapis.com --project "$project_id"
+gcloud iam service-accounts create hopflight-api --display-name="HopFlight API" --project "$project_id"
+build_account=$(gcloud builds get-default-service-account --project "$project_id" --region "$region")
+gcloud projects add-iam-policy-binding "$project_id" --member="serviceAccount:${build_account##*/}" --role=roles/run.builder
+```
+
+In Secret Manager, create a secret named `hopflight-serpapi-key` with the SerpApi key as its first version. Grant the runtime account access to that secret, then deploy.
+
+```sh
+gcloud secrets add-iam-policy-binding hopflight-serpapi-key --project "$project_id" \
+  --member="serviceAccount:$runtime_account" --role=roles/secretmanager.secretAccessor
+gcloud run deploy hopflight-api --project "$project_id" --region "$region" --source ./backend \
+  --service-account "$runtime_account" --set-secrets SERPAPI_API_KEY=hopflight-serpapi-key:1 \
+  --min 0 --max 1 --cpu 1 --memory 1Gi --cpu-throttling --timeout 600 --no-allow-unauthenticated
+```
+
+Check the private service using a Google account with Cloud Run Invoker access. A healthy response includes `"status":"ok"` and `"planner_configured":true`.
+
+```sh
+service_url=$(gcloud run services describe hopflight-api --project "$project_id" --region "$region" --format='value(status.url)')
+curl -fsS -H "Authorization: Bearer $(gcloud auth print-identity-token)" "$service_url/health"
+```
+
+The deployed service URL is the Android API base URL. For a public demo, enable public access in Cloud Run after setting an application-level limit on flight searches to protect the shared SerpApi quota. [Cloud Run source deployment](https://docs.cloud.google.com/run/docs/quickstarts/build-and-deploy/deploy-python-fastapi-service) · [Secret Manager access](https://docs.cloud.google.com/run/docs/configuring/services/secrets)
+
 ## Planner endpoints
 
 | Method | Endpoint | Purpose |

@@ -62,6 +62,7 @@ captures/
 .externalNativeBuild/
 .cxx/
 *.apk
+*.aab
 output.json
 
 # IntelliJ
@@ -142,6 +143,8 @@ hs_err_pid*
 replay_pid*
 
 ### Kotlin
+.kotlin/
+
 # Compiled class file
 *.class
 
@@ -181,6 +184,8 @@ dist/
 
 # dotenv environment variable files
 .env
+.env.*
+!.env.example
 
 # Virtual environments
 .venv
