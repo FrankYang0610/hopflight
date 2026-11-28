@@ -1,0 +1,207 @@
+% !TeX program = xelatex
+\documentclass[11pt,a4paper]{article}
+\usepackage{fontspec}
+\setmainfont{Times New Roman}
+\usepackage[margin=24mm]{geometry}
+\usepackage{fancyvrb,upquote,tikz}
+\usepackage[colorlinks,linkcolor=black,urlcolor=blue!55!black,pdftitle={HopFlight Installation Guide},pdflang={en}]{hyperref}
+\newcommand{\sectionref}[1]{\begingroup\hypersetup{pdfborder={0 0 1}}\mbox{\hyperref[#1]{Section~\ref*{#1}}}\endgroup}
+\fvset{fontsize=\small}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.5em}
+\setlength{\emergencystretch}{1em}
+\raggedbottom
+
+\begin{document}
+{\LARGE\bfseries HopFlight Installation Guide\par}
+
+\begin{tikzpicture}
+\node[draw=yellow!45!brown, fill=yellow!18, rounded corners=6pt, line width=0.4pt, inner sep=9pt] {\begin{minipage}{\dimexpr\linewidth-18.4pt\relax}
+\setlength{\parskip}{0.5\baselineskip}
+\textbf{I have successfully compiled the app. Why can I only look up airports but \emph{can't} get live fares?}
+
+The airport list comes with the app. However, live fares come from a private flight API (\texttt{hopflight-api}) on Google Cloud Run. The mobile gateway (\texttt{hopflight-mobile}) checks the Firebase App Check token and the app ID. It then calls the private API using its own service account.
+
+Before your Android or iOS app can search for live fares, you need to deploy the backend and gateway on Cloud Run and set up Firebase App Check to verify that requests come from your app. See \sectionref{sec:appcheck} for details.
+\end{minipage}};
+\end{tikzpicture}\par
+
+\section{Get a SerpApi key}\label{sec:serpapi}
+The airport list in the app lets you look up an airport by name or code. When someone searches for a flight, the backend sends the airports and travel date to SerpApi's \href{https://serpapi.com/google-flights-api}{Google Flights API}. The results tell HopFlight which flights are available, what they cost, and where passengers change planes. SerpApi requires a key so it can count searches against your account's allowance. Only the person running the backend needs a SerpApi account.
+
+\begin{enumerate}
+\item Open the \href{https://serpapi.com/users/sign_up}{SerpApi sign-up page} and create an account, or sign in if you already have one. You can start with the free plan. See \href{https://serpapi.com/pricing}{Plans and Pricing} for its current search allowance.
+\item Once you are signed in, open \href{https://serpapi.com/manage-api-key}{Manage API Key} and copy your private API key.
+\end{enumerate}
+
+Keep the key on the server. For a local installation, put it in \path{backend/.env} as \texttt{SERPAPI\_API\_KEY} (\sectionref{sec:backend}). For Cloud Run, save it in Google Cloud Secret Manager (\sectionref{sec:deploy}).
+
+\section{Run the backend locally}\label{sec:backend}
+Unzip the source code or clone the \href{https://github.com/FrankYang0610/hopflight}{HopFlight repository}. Open the folder that contains \path{android/}, \path{ios/} and \path{backend/}. All terminal commands in this guide start in that folder unless a step says otherwise.
+
+To run the flight API locally, open a macOS or Linux terminal in that folder.
+
+\subsection*{Install the dependencies}
+Install \href{https://docs.astral.sh/uv/getting-started/installation/}{uv}. In a terminal, create a Python 3.11 environment and install the packages.
+\begin{Verbatim}
+uv venv --python 3.11 backend/.venv
+uv pip install --python backend/.venv/bin/python -r backend/requirements.txt
+\end{Verbatim}
+
+\subsection*{Add your SerpApi key and start the API}
+To get live fares, create \path{backend/.env} if it does not exist. Add the following line, replacing the example value with your own SerpApi key. Keep the key on the server.
+\begin{Verbatim}
+SERPAPI_API_KEY=your-serpapi-key
+\end{Verbatim}
+Start the API and leave the terminal open.
+\begin{Verbatim}
+backend/.venv/bin/python backend/run.py
+\end{Verbatim}
+
+\section{Deploy the backend and mobile gateway}\label{sec:deploy}
+Use a Google Cloud project with billing enabled and an account that can deploy Cloud Run services and grant roles.
+
+\subsection*{Sign in to Google Cloud}
+Install the \href{https://cloud.google.com/sdk/docs/install}{Google Cloud CLI}. Open a terminal in the source folder. Replace the example Google Cloud project ID below with yours. Use this terminal for the rest of the deployment.
+\begin{Verbatim}
+gcloud auth login
+project="YOUR_CLOUD_PROJECT_ID"
+export CLOUDSDK_CORE_PROJECT="$project"
+region="asia-east2"
+api_sa="hopflight-api@$project.iam.gserviceaccount.com"
+gateway_sa="hopflight-mobile@$project.iam.gserviceaccount.com"
+\end{Verbatim}
+
+\textbf{Prepare the service accounts.} Enable the Google Cloud services, create an account for each service and give Cloud Build permission to build the code.
+\begin{Verbatim}
+gcloud services enable run.googleapis.com cloudbuild.googleapis.com \
+  artifactregistry.googleapis.com secretmanager.googleapis.com iam.googleapis.com
+gcloud iam service-accounts create hopflight-api
+gcloud iam service-accounts create hopflight-mobile
+builder=$(gcloud builds get-default-service-account --region "$region")
+gcloud projects add-iam-policy-binding "$project" \
+  --member="serviceAccount:${builder##*/}" --role=roles/run.builder
+\end{Verbatim}
+
+\textbf{Store your SerpApi key.} In Google Cloud Secret Manager, create \texttt{hopflight-serpapi-key}. Paste your SerpApi key as its first version. Give the backend service account access to this secret.
+\begin{Verbatim}
+gcloud secrets add-iam-policy-binding hopflight-serpapi-key \
+  --member="serviceAccount:$api_sa" --role=roles/secretmanager.secretAccessor
+\end{Verbatim}
+
+\textbf{Deploy the private API.} Run these commands from the source folder. Cloud Run builds the files under \path{backend/}, including the airport directory.
+\begin{Verbatim}
+gcloud run deploy hopflight-api --source ./backend --region "$region" \
+  --service-account "$api_sa" --no-allow-unauthenticated \
+  --set-secrets SERPAPI_API_KEY=hopflight-serpapi-key:1 \
+  --min 0 --max 1 --cpu 1 --memory 1Gi --timeout 600
+api_url=$(gcloud run services describe hopflight-api --region "$region" \
+  --format='value(status.url)')
+\end{Verbatim}
+
+\textbf{Register the apps for the gateway.} In a Firebase project you manage, open \textbf{Project settings > General > Your apps}. You can add Firebase to the same Google Cloud project. Register your Android package name and iOS bundle ID. Both default to \texttt{com.hopflight.app}. Copy the Firebase project ID and the two Firebase App IDs into the variables below. The App IDs contain \texttt{:android:} or \texttt{:ios:}.
+\begin{Verbatim}
+firebase="YOUR_FIREBASE_PROJECT_ID"
+android_id="YOUR_FIREBASE_ANDROID_APP_ID"
+ios_id="YOUR_FIREBASE_IOS_APP_ID"
+\end{Verbatim}
+
+\textbf{Deploy the mobile gateway.} Phones send their App Check token here. The gateway checks the token and calls the private API using its own service account.
+\begin{Verbatim}
+gcloud run services add-iam-policy-binding hopflight-api --region "$region" \
+  --member="serviceAccount:$gateway_sa" --role=roles/run.invoker
+apps="ANDROID_FIREBASE_APP_ID=$android_id,IOS_FIREBASE_APP_ID=$ios_id"
+gcloud run deploy hopflight-mobile --source ./gateway --region "$region" \
+  --service-account "$gateway_sa" --allow-unauthenticated \
+  --min 0 --max 1 --cpu 1 --memory 512Mi --concurrency 8 --timeout 400 \
+  --set-env-vars "$apps,FIREBASE_PROJECT_ID=$firebase,BACKEND_URL=$api_url"
+gateway_url=$(gcloud run services describe hopflight-mobile --region "$region" \
+  --format='value(status.url)')
+\end{Verbatim}
+
+\section{Set up Firebase and run HopFlight on your phone}\label{sec:mobile}
+\subsection*{Connect the apps to your Firebase project}
+Open \textbf{Project settings > General > Your apps} in the Firebase project you used for the gateway in \sectionref{sec:deploy}. Select each registered app and download its configuration file. Replace the two files in the source folder.
+\begin{Verbatim}
+android/app/google-services.json
+ios/hopflight/GoogleService-Info.plist
+\end{Verbatim}
+
+\textbf{Point the apps at your gateway.} In the terminal you used for deployment, run the command below to print your flight search URL. Replace \texttt{endpoint} in the iOS file and \texttt{SEARCH\_URL} in the Android file with that URL.
+\begin{Verbatim}
+echo "$gateway_url/api/v1/planner/routes"
+\end{Verbatim}
+\path{ios/hopflight/Services/PlannerAPI.swift}\\
+\path{android/app/src/main/java/com/hopflight/app/planner/PlannerApi.kt}
+
+\subsection*{How do I run the Android app?}
+\begin{enumerate}
+\item Open \path{android/} in Android Studio. Let Gradle finish syncing. In \textbf{SDK Manager}, install Android SDK Platform 37 if Android Studio asks for it. Use the Gradle JDK that comes with Android Studio.
+\item Connect a phone with Android 7.0 or later. Enable USB debugging in Developer options and accept the prompt on the phone. To use an emulator, open \textbf{Device Manager}, create a phone with a Google Play system image and start it.
+\item Select the phone or emulator in the toolbar, choose the \textbf{app} run configuration and click \textbf{Run}. Android Studio installs and opens HopFlight.
+\end{enumerate}
+
+\subsection*{How do I run the iOS app?}
+\begin{enumerate}
+\item On a Mac, open \path{ios/hopflight.xcodeproj} in Xcode. We built this project with Xcode 27.2. Wait for Swift Package Manager to download the packages.
+\item Select the \textbf{hopflight} scheme. Choose an iPhone simulator running iOS 17 or later and click \textbf{Run}.
+\item To use a real iPhone, connect it to the Mac, unlock it and trust the Mac. Enable \textbf{Developer Mode} on the iPhone if Xcode asks. In the app target's \textbf{Signing \& Capabilities} tab, select your Apple Developer team and use the bundle ID you registered in Firebase. Then select your iPhone in Xcode and click \textbf{Run}.
+\end{enumerate}
+
+\section{Enable live flight search}\label{sec:appcheck}
+Whether you run a debug build on an Android emulator, an iOS simulator, or a real phone, that copy of the app gets its own debug token. Register each token in the Firebase project from \sectionref{sec:mobile}.
+
+\subsection*{Where do I find my debug token?}
+\begin{description}
+\item[Android.] Run the debug app from Android Studio. Open \textbf{Logcat} and select the device and app process. Search the log for \texttt{DebugAppCheckProvider} or \texttt{debug secret}.
+\item[iOS.] In Xcode, open \textbf{Product > Scheme > Edit Scheme > Run > Arguments}. Add \texttt{-FIRDebugEnabled} under \textbf{Arguments Passed On Launch}. Run the app again and look for the App Check debug token in the Xcode console.
+\end{description}
+If you do not see your debug token in the log, choose two airports and start a flight search. This forces the app to request an App Check token from the Firebase SDK.
+
+\subsection*{Where do I enter the token?}
+\begin{enumerate}
+\item In your Firebase project, open \textbf{App Check > Apps} and select your Android or iOS app. Open its menu and choose \textbf{Manage debug tokens}.
+\item Click \textbf{Add debug token}. Give it a name you will recognize, paste the token from the device log and click \textbf{Save}.
+\item Reopen the app.
+\end{enumerate}
+
+\subsection*{Distribute a release build}
+Android release builds use Play Integrity. Link the Play Integrity API to the Firebase project in Google Play Console. In Firebase App Check, register the Android app with its release signing certificate's SHA-256 fingerprint and choose settings for the way you distribute the app. For a Play-distributed build, use the app signing certificate from Play Console. \href{https://firebase.google.com/docs/app-check/android/play-integrity-provider}{Firebase's Android setup guide}.
+
+iOS release builds use App Attest. Enable App Attest for the app ID in your Apple Developer account and register the Apple app with App Attest in Firebase. Use a signing profile that includes the capability. The project includes the production App Attest entitlement for Release. \href{https://firebase.google.com/docs/app-check/ios/app-attest-provider}{Firebase's iOS setup guide}.
+
+\section{Platform tests}
+\subsection*{Backend}
+Run the backend tests from the source folder using the Python environment from \sectionref{sec:backend}.
+\begin{Verbatim}
+backend/.venv/bin/python -m pytest -q backend/tests
+\end{Verbatim}
+
+With the local API running, open \url{http://127.0.0.1:8000/health}. Look for \texttt{"status": "ok"} and \texttt{"planner\_configured": true}. If the second value is false, check your key in \path{backend/.env} and restart the API.
+
+To check the cloud deployment, use the terminal from \sectionref{sec:deploy} and an account with Cloud Run Invoker access to the private API. The first command should return the same two values. The second should return HTTP 401 because the request has no App Check token.
+\begin{Verbatim}
+curl -fsS -H "Authorization: Bearer $(gcloud auth print-identity-token)" \
+  "$api_url/health"
+curl -i -X POST "$gateway_url/api/v1/planner/routes"
+\end{Verbatim}
+
+\subsection*{Web frontend (Beta)}
+To try a search in your browser, leave the local backend running and run \texttt{python3 frontend/serve.py} in a second terminal. Open \url{http://127.0.0.1:4173}, choose two airports and a future date, and click \textbf{Search flights}. Open a result to see the itinerary and its route on the map.
+
+To run the flight-time formatting tests, use Node.js in the source folder.
+\begin{Verbatim}
+node --test frontend/tests/flight-format.test.mjs
+\end{Verbatim}
+
+\subsection*{Mobile apps}
+\textbf{Android.} Connect a phone or start an emulator. In \path{android/}, run the following commands to build the debug app and run the unit and device tests.
+\begin{Verbatim}
+./gradlew :app:assembleDebug :app:testDebugUnitTest
+./gradlew :app:connectedDebugAndroidTest
+\end{Verbatim}
+\textbf{iOS.} Select the \textbf{hopflight} scheme and an iPhone simulator in Xcode. Choose \textbf{Product > Test} to run the unit and UI tests.
+
+\textbf{On either platform,} turn on airplane mode, tap \textbf{From} and type \texttt{HKG}. Hong Kong International Airport should appear. Reconnect to the internet, select \texttt{HKG} and \texttt{TPE}, and search for a future date. Open a result to check the flight times and fare. If no flights match, try another date. For an app verification error, check the debug token and the app you selected in Firebase.
+
+\end{document}

@@ -236,3 +236,11 @@ playground.xcworkspace
 
 # Superseded raster basemap from the original console
 /frontend/public/map/earth.webp
+
+# LaTeX build files for the installation guide
+/installation_guide/*.aux
+/installation_guide/*.out
+/installation_guide/*.toc
+/installation_guide/*.fls
+/installation_guide/*.fdb_latexmk
+/installation_guide/*.synctex.gz
