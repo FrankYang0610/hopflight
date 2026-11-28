@@ -1,85 +1,65 @@
 import MapKit
+import SwiftData
 import SwiftUI
 
 struct RouteMap: View {
     let origin: Airport?
     let destination: Airport?
+    let showsSavedRoutes: Bool
+    let topInset: CGFloat
+    let bottomInset: CGFloat
+    @Query(sort: \SavedTrip.savedAt, order: .reverse) private var trips: [SavedTrip]
+    @State private var savedRoutes = SavedRoutes()
     @State private var satellite = false
-    @State private var camera: MapCameraPosition = .automatic
-    @State private var overview: MKCoordinateRegion?
+    @State private var fitRequest = 0
 
-    private var markers: [Airport] {
+    private var searchMarkers: [Airport] {
         var seen = Set<String>()
         return [origin, destination].compactMap { $0 }.filter { $0.coordinate != nil && seen.insert($0.code).inserted }
     }
 
-    var body: some View {
-        Map(position: $camera, interactionModes: [.pan, .zoom]) {
-            ForEach(markers) { airport in
-                if let point = airport.coordinate {
-                    Annotation(airport.code, coordinate: point) {
-                        Image(systemName: airport.code == origin?.code ? "airplane.departure" : "airplane.arrival")
-                            .font(.system(size: 9, weight: .semibold)).foregroundStyle(.white)
-                            .frame(width: 16, height: 16)
-                            .background(Color.flightBlue, in: Circle()).overlay(Circle().strokeBorder(.white, lineWidth: 1))
-                            .accessibilityLabel(airport.code)
-                    }
-                }
-            }
-        }
-        .mapStyle(satellite ? .imagery(elevation: .flat) : .standard(elevation: .realistic, pointsOfInterest: .excludingAll))
-        .mapControls { }
-        .task(id: markers) {
-            if markers.isEmpty { await showOverview() }
-            else { fitRoute() }
-        }
-        .accessibilityLabel("Route map")
-        .overlay(alignment: .topTrailing) { mapTools.padding() }
+    private var visibleBounds: MKMapRect? {
+        showsSavedRoutes ? savedRoutes.bounds : MKMapRect(airports: searchMarkers, paths: [])
     }
 
-    @ViewBuilder private var mapTools: some View {
-        let buttons = VStack(spacing: 12) {
+    var body: some View {
+        let airports = showsSavedRoutes ? savedRoutes.airports : searchMarkers
+        let roles = showsSavedRoutes ? savedRoutes.roles : Dictionary(uniqueKeysWithValues: airports.map {
+            ($0.code, $0.code == origin?.code ? AirportMapRole.departure : .arrival)
+        })
+        HomeMapSurface(airports: airports, roles: roles, paths: showsSavedRoutes ? savedRoutes.paths : [],
+                       routeBounds: visibleBounds, saved: showsSavedRoutes, satellite: satellite, fitRequest: fitRequest,
+                       topInset: topInset, bottomInset: bottomInset)
+        .ignoresSafeArea(.container)
+        .task(id: trips.map(\.persistentModelID)) {
+            let routes = await SavedRoutes(trips.compactMap { try? $0.itinerary() })
+            if !Task.isCancelled { savedRoutes = routes }
+        }
+        .overlay(alignment: .topTrailing) {
+            mapTools.padding()
+        }
+    }
+
+    private var mapTools: some View {
+        VStack(spacing: 12) {
             MapActionButton(title: satellite ? "Show street map" : "Show satellite map",
                             symbol: satellite ? "map" : "globe.asia.australia") { satellite.toggle() }
-            if !markers.isEmpty {
-                MapActionButton(title: "Fit route", symbol: "scope", action: fitRoute)
+            if visibleBounds != nil {
+                MapActionButton(title: "Fit route", symbol: "scope") { fitRequest += 1 }
             }
         }
-        if #available(iOS 26, *) {
-            GlassEffectContainer(spacing: 0) { buttons }
-        } else {
-            buttons
-        }
-    }
-
-    private func showOverview() async {
-        if let overview { camera = .region(overview); return }
-        // A time zone's representative city gives the initial map regional context without requesting GPS.
-        let zone = TimeZone.current.identifier.split(separator: "/")
-        guard zone.count >= 2, zone.first != "Etc" else { return }
-        let request = MKLocalSearch.Request()
-        request.naturalLanguageQuery = zone.last?.replacingOccurrences(of: "_", with: " ")
-        request.resultTypes = .address
-        guard let result = try? await MKLocalSearch(request: request).start(), !Task.isCancelled,
-              let city = result.mapItems.first else { return }
-        let center: CLLocationCoordinate2D
-        if #available(iOS 26, *) { center = city.location.coordinate } else { center = city.placemark.coordinate }
-        let region = MKCoordinateRegion(center: center, latitudinalMeters: 65_000, longitudinalMeters: 65_000)
-        overview = region
-        if !camera.positionedByUser { camera = .region(region) }
-    }
-
-    private func fitRoute() {
-        let points = markers.compactMap { $0.coordinate.map(MKMapPoint.init) }
-        guard let bounds = MKMapRect(enclosing: points) else { return }
-        var region = MKCoordinateRegion(bounds)
-        region.span.latitudeDelta = min(175, max(3, region.span.latitudeDelta * 1.4))
-        region.span.longitudeDelta = min(360, max(4, region.span.longitudeDelta * 1.35))
-        camera = .region(region)
     }
 }
 
 extension MKMapRect {
+    init?(airports: [Airport], paths: [MKGeodesicPolyline]) {
+        var points = airports.compactMap { $0.coordinate.map(MKMapPoint.init) }
+        for path in paths {
+            points += stride(from: 0, to: path.pointCount, by: max(1, path.pointCount / 128)).map { path.points()[$0] }
+        }
+        self.init(enclosing: points)
+    }
+
     init?(enclosing points: [MKMapPoint]) {
         guard !points.isEmpty else { return nil }
         // Cut at the largest longitude gap so Pacific routes fit across the date line.

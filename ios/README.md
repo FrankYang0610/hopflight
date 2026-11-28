@@ -14,6 +14,8 @@ The route map uses Apple Maps and works without any Firebase configuration.
 
 Choose two airports or cities, a departure date and search preferences. Each itinerary shows the fare, flight legs, transfers, airport-local times and the operating carrier when available.
 
+Tap the bookmark on an itinerary to save it on your iPhone. Open **Saved trips** to see its flights and transfers offline. The date next to the fare tells you when you checked that price. Swipe left on a saved trip to delete it.
+
 The app includes the Firebase configuration for `com.hopflight.app`. It sends its App Check token in the `X-Firebase-AppCheck` header to the Hong Kong mobile gateway. The gateway verifies the token and calls the private Cloud Run backend.
 
 ### Firebase App Check

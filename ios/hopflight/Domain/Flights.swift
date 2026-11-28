@@ -1,7 +1,7 @@
 import Foundation
 import CoreLocation
 
-struct Airport: Identifiable, Hashable {
+struct Airport: Identifiable, Hashable, Codable {
     let code: String
     var name: String = ""
     var city: String = ""
@@ -40,7 +40,7 @@ struct FlightSearch: Hashable {
     }
 }
 
-enum Cabin: String, CaseIterable {
+enum Cabin: String, CaseIterable, Codable {
     case economy, premiumEconomy = "premium_economy", business, first
 
     var title: String {
@@ -53,7 +53,7 @@ enum Cabin: String, CaseIterable {
     }
 }
 
-struct Itinerary: Identifiable {
+struct Itinerary: Identifiable, Codable, Hashable {
     let id: Int
     let legs: [FlightLeg]
     let minutes: Int
@@ -61,6 +61,18 @@ struct Itinerary: Identifiable {
     let currency: String
     let layovers: [Int?]
     let separateAt: Int?
+    let fareCheckedAt: Date
+    let adults: Int
+    let cabin: Cabin
+
+    // The API numbers offers within a single response. Identify a bookmark across searches.
+    var bookmarkKey: String {
+        let segments = legs.map { leg in
+            [leg.from.code, leg.to.code, leg.departure, leg.arrival, leg.number, leg.airline]
+                .joined(separator: "\u{1F}")
+        }
+        return (segments + [String(separateAt ?? -1), String(adults), cabin.rawValue]).joined(separator: "\u{1E}")
+    }
 
     var airports: [Airport] {
         var stops: [Airport] = []
@@ -95,7 +107,7 @@ struct Itinerary: Identifiable {
     }
 }
 
-struct FlightLeg {
+struct FlightLeg: Codable, Hashable {
     let from: Airport
     let to: Airport
     let departure: String

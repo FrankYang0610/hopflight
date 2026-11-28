@@ -1,8 +1,21 @@
 import SwiftUI
+import SwiftData
 
 struct ItineraryView: View {
     let itinerary: Itinerary
+    let openedFromSaved: Bool
+    @Environment(\.modelContext) private var modelContext
+    @Environment(\.dismiss) private var dismiss
+    @Query private var bookmarks: [SavedTrip]
+    @State private var bookmarkError: String?
     @State private var expandedMap = false
+
+    init(itinerary: Itinerary, openedFromSaved: Bool = false) {
+        self.itinerary = itinerary
+        self.openedFromSaved = openedFromSaved
+        let key = itinerary.bookmarkKey
+        _bookmarks = Query(filter: #Predicate<SavedTrip> { $0.key == key })
+    }
 
     var body: some View {
         GeometryReader { geometry in
@@ -19,6 +32,22 @@ struct ItineraryView: View {
             }
         }
         .fullScreenCover(isPresented: $expandedMap) { ExpandedRouteMap(itinerary: itinerary) }
+        .alert("Couldn't update saved trips", isPresented: Binding(
+            get: { bookmarkError != nil }, set: { if !$0 { bookmarkError = nil } }
+        )) { Button("OK") {} } message: { Text(bookmarkError ?? "") }
+    }
+
+    private func toggleBookmark() {
+        let existing = bookmarks.first
+        do {
+            if let existing { modelContext.delete(existing) }
+            else { modelContext.insert(try SavedTrip(itinerary)) }
+            try modelContext.save()
+            if existing != nil && openedFromSaved { dismiss() }
+        } catch {
+            modelContext.rollback()
+            bookmarkError = error.localizedDescription
+        }
     }
 
     private func itineraryContent(topInset: CGFloat) -> some View {
@@ -30,11 +59,21 @@ struct ItineraryView: View {
 
                 VStack(alignment: .leading, spacing: 20) {
                     if let first = itinerary.legs.first, let last = itinerary.legs.last {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("\(first.from.code) → \(last.to.code)").font(.largeTitle.bold()).fontWidth(.condensed)
-                            ViewThatFits(in: .horizontal) {
-                                HStack { tripSummary; Spacer(); fare }
-                                VStack(alignment: .leading) { tripSummary; fare }
+                        VStack(alignment: .leading, spacing: 5) {
+                            HStack(spacing: 12) {
+                                Text("\(first.from.code) → \(last.to.code)")
+                                    .font(.largeTitle.bold()).fontWidth(.condensed)
+                                Spacer(minLength: 0)
+                                MapActionButton(title: bookmarks.isEmpty ? "Save trip" : "Remove saved trip",
+                                                symbol: bookmarks.isEmpty ? "bookmark" : "bookmark.fill",
+                                                action: toggleBookmark)
+                                    .accessibilityIdentifier("itineraryBookmark")
+                            }
+                            tripSummary.accessibilityIdentifier("itineraryDuration")
+                            fare.accessibilityIdentifier("itineraryFare")
+                            if openedFromSaved, itinerary.total != nil {
+                                Text("Fare checked \(itinerary.fareCheckedAt.formatted(date: .abbreviated, time: .shortened)) · \(itinerary.adults) \(itinerary.adults == 1 ? "adult" : "adults") · \(itinerary.cabin.title)")
+                                    .font(.footnote).foregroundStyle(.secondary)
                             }
                         }
                     }

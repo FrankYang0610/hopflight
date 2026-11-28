@@ -4,16 +4,18 @@ struct SearchActionPlacement {
     var trailing: CGFloat = 20
     var bottom: CGFloat = 18
     var scale: CGFloat = 1
+    var width: CGFloat?
 
     init() {}
 
-    init(corner: CGPoint, in sheet: GeometryProxy) {
+    init(corner: CGPoint, width: CGFloat, in sheet: GeometryProxy) {
         let bounds = sheet.frame(in: .global)
         guard bounds.width > 0 && sheet.size.width > 0 else { return }
         // A floating sheet is scaled on screen. Convert the window anchor to its local points.
         scale = sheet.size.width / bounds.width
         trailing = (bounds.maxX - corner.x) * scale
         bottom = (bounds.maxY - corner.y) * scale
+        self.width = width
     }
 }
 
@@ -21,7 +23,7 @@ struct SearchPanel: View {
     @Binding var search: FlightSearch
     let collapsed: Bool
     var actionPlacement = SearchActionPlacement()
-    var showResults: (Bool) -> Void = { _ in }
+    var setExpanded: (Bool, FlightTab) -> Void = { _, _ in }
 
     private enum Page: Hashable {
         case options
@@ -29,7 +31,9 @@ struct SearchPanel: View {
     }
 
     @State private var path: [Page] = []
+    @State private var savedPath: [Itinerary] = []
     @State private var picker: Endpoint?
+    @Binding var tab: FlightTab
 
     private var sameAirport: Bool { search.origin != nil && search.origin?.code == search.destination?.code }
     private var showingResults: Bool {
@@ -37,15 +41,17 @@ struct SearchPanel: View {
         return false
     }
 
+    private var needsExpandedPanel: Bool { tab == .saved ? !savedPath.isEmpty : showingResults }
+
     var body: some View {
         Group {
             if #available(iOS 26, *) {
-                navigation.safeAreaBar(edge: .bottom, alignment: .trailing, spacing: 0) { continueAction }
+                page.safeAreaBar(edge: .bottom, spacing: 0) { bottomBar }
             } else {
-                navigation.safeAreaInset(edge: .bottom, alignment: .trailing, spacing: 0) { continueAction }
+                page.safeAreaInset(edge: .bottom, spacing: 0) { bottomBar }
             }
         }
-        .onChange(of: showingResults) { _, visible in showResults(visible) }
+        .onChange(of: needsExpandedPanel) { _, visible in setExpanded(visible, tab) }
         .sheet(item: $picker) { endpoint in
             AirportPicker(endpoint: endpoint) { airport in
                 if endpoint == .from { search.origin = airport } else { search.destination = airport }
@@ -53,11 +59,16 @@ struct SearchPanel: View {
         }
     }
 
+    private var page: some View {
+        TabView(selection: $tab) {
+            navigation.tag(FlightTab.find).toolbar(.hidden, for: .tabBar)
+            SavedTripsView(path: $savedPath).tag(FlightTab.saved).toolbar(.hidden, for: .tabBar)
+        }
+    }
+
     private var navigation: some View {
         NavigationStack(path: $path) {
-            VStack(alignment: .leading, spacing: 0) {
-                Text("Find flights").font(.system(.largeTitle, design: .rounded, weight: .bold)).tracking(-0.9)
-                    .accessibilityAddTraits(.isHeader).padding(.horizontal, 20).frame(minHeight: 76)
+            TabPageLayout(title: "Find flights") {
                 if !collapsed {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 18) { routeFields }
@@ -65,7 +76,6 @@ struct SearchPanel: View {
                     }.scrollBounceBehavior(.basedOnSize)
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .navigationDestination(for: Page.self) { page in
                 switch page {
                 case .options:
@@ -77,21 +87,14 @@ struct SearchPanel: View {
         }
     }
 
-    @ViewBuilder private var continueAction: some View {
-        if !collapsed && !showingResults {
-            let button = Button(action: submit) {
-                HStack(spacing: 8) {
-                    Text("Continue")
-                    Image(systemName: "arrow.forward").accessibilityHidden(true)
-                }.font(.headline).padding(.vertical, 5)
-            }
-            Group {
-                if #available(iOS 26, *) { button.buttonStyle(.glassProminent) }
-                else { button.buttonStyle(.borderedProminent) }
-            }
-            .controlSize(.extraLarge).buttonBorderShape(.capsule).tint(.flightBlue)
-            .scaleEffect(actionPlacement.scale, anchor: .bottomTrailing)
-            .padding(.trailing, actionPlacement.trailing).padding(.bottom, actionPlacement.bottom)
+    @ViewBuilder private var bottomBar: some View {
+        if !collapsed && !needsExpandedPanel {
+            FlightTabBar(selection: $tab, submit: submit)
+                .frame(width: actionPlacement.width)
+                .scaleEffect(actionPlacement.scale, anchor: .bottomTrailing)
+                .padding(.leading, actionPlacement.width == nil ? actionPlacement.trailing : 0)
+                .padding(.trailing, actionPlacement.trailing).padding(.bottom, actionPlacement.bottom)
+                .frame(maxWidth: .infinity, alignment: .trailing)
         }
     }
 

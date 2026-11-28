@@ -4,6 +4,11 @@ actor AirportDirectory {
     static let shared = AirportDirectory()
     private var entries: [Entry]?
 
+    func airports(withCodes codes: Set<String>) throws -> [Airport] {
+        guard !codes.isEmpty else { return [] }
+        return try load().compactMap { codes.contains($0.airport.code) ? $0.airport : nil }
+    }
+
     func suggestions(for query: String) async throws -> [Airport] {
         let term = Self.fold(query.trimmingCharacters(in: .whitespacesAndNewlines))
         guard term.count >= 2 else { return [] }

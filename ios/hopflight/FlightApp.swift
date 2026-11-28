@@ -1,4 +1,5 @@
 import SwiftUI
+import SwiftData
 import FirebaseCore
 import FirebaseAppCheck
 
@@ -17,6 +18,7 @@ struct FlightApp: App {
 
     var body: some Scene {
         WindowGroup { SearchView().tint(.flightBlue) }
+            .modelContainer(for: SavedTrip.self)
     }
 }
 

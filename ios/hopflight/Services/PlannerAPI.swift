@@ -55,7 +55,7 @@ enum PlannerAPI {
         }
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
-        return try decoder.decode(SearchResponse.self, from: data).results()
+        return try decoder.decode(SearchResponse.self, from: data).results(for: query)
     }
 }
 
@@ -80,7 +80,7 @@ struct SearchResponse: Decodable {
     let places: [String: Place]
     let itineraries: [Offer]
 
-    func results() -> [Itinerary] {
+    func results(for query: FlightSearch, checkedAt: Date = .now) -> [Itinerary] {
         func airport(_ code: String, _ label: String?) -> Airport {
             let place = places[code]
             return Airport(code: code, name: label.flatMap { $0.isEmpty ? nil : $0 } ?? place?.name ?? "",
@@ -95,7 +95,8 @@ struct SearchResponse: Decodable {
             }
             guard !legs.isEmpty else { return nil }
             return Itinerary(id: index, legs: legs, minutes: offer.elapsedMinutes, total: offer.total,
-                             currency: offer.currency, layovers: offer.layoverMinutes, separateAt: offer.separateAt)
+                             currency: offer.currency, layovers: offer.layoverMinutes, separateAt: offer.separateAt,
+                             fareCheckedAt: checkedAt, adults: query.adults, cabin: query.cabin)
         }
     }
 }
