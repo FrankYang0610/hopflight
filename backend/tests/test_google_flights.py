@@ -3,7 +3,7 @@ from datetime import date, timedelta
 import httpx
 import pytest
 from app.main import app
-from app.planner.catalog import RouteCatalog
+from app.planner.network import Network
 from app.planner.serpapi import GoogleFlights
 from fastapi.testclient import TestClient
 
@@ -24,10 +24,7 @@ def offer(flights, price, duration, layovers=()):
 
 @pytest.fixture
 def search(monkeypatch, sample_network):
-    async def catalog(self):
-        return sample_network
-
-    monkeypatch.setattr(RouteCatalog, "get", catalog)
+    monkeypatch.setattr(Network, "from_bundled_data", lambda: sample_network)
 
     def run(handler, **fields):
         calls = []

@@ -1,10 +1,18 @@
 # *HopFlight*: Intelligent Multi-Stop Flight Route Planner & Booking System
 
+## iOS app
+
+Open `ios/hopflight.xcodeproj` in Xcode and run the `hopflight` scheme on an iPhone or simulator. The app includes worldwide airport search, flight and transfer details, and an interactive Apple Maps route view. Live flight search uses the mobile gateway and requires the [iOS App Check setup](ios/README.md#live-flight-search).
+
 ## Android app
 
 Open `android/` in Android Studio and run the app on a device or emulator. Airport suggestions and the route map work without Cloud Run credentials.
 
 Flight search is deployed in Hong Kong on Cloud Run. The Android app uses Firebase App Check to access the private backend and displays fares, connections and route maps. To search from a new emulator, follow the [Android setup](android/README.md#firebase-app-check).
+
+## Airport and route data
+
+HopFlight bundles `airline_routes.json` from [Jonty/airline-route-data](https://github.com/Jonty/airline-route-data), which collects airport and destination data from FlightsFrom.com. The backend, Android and iOS use the same snapshot, covering 4,038 airports and 59,291 outbound route records. The apps use it for offline airport search, and the backend uses it to select possible connections. Flight times and fares for a specific date come from Google Flights via SerpApi.
 
 ## Run the web app locally
 

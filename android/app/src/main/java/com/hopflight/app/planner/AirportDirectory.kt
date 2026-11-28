@@ -1,5 +1,6 @@
 package com.hopflight.app.planner
 
+import android.content.res.AssetManager
 import android.util.JsonReader
 import android.util.JsonToken
 import java.io.IOException
@@ -8,22 +9,13 @@ import java.text.Normalizer
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
-import okhttp3.Request
 
-private const val CATALOG_URL = "https://raw.githubusercontent.com/Jonty/airline-route-data/HEAD/airline_routes.json"
 private val accentMarks = Regex("\\p{M}+")
 private fun fold(text: String) = Normalizer.normalize(text.lowercase(Locale.ROOT), Normalizer.Form.NFKD).replace(accentMarks, "")
 
-object AirportDirectory {
-    private val client = OkHttpClient()
+class AirportDirectory(assets: AssetManager) {
     private val index by lazy {
-        val request = Request.Builder().url(CATALOG_URL).build()
-        client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) throw IOException("Airport directory returned HTTP ${response.code}.")
-            val body = response.body ?: throw IOException("Empty airport directory.")
-            AirportIndex.read(body.charStream())
-        }
+        assets.open("airline_routes.json").bufferedReader().use(AirportIndex::read)
     }
 
     suspend fun suggestions(query: String): List<Airport> = withContext(Dispatchers.IO) { index.search(query) }

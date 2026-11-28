@@ -6,7 +6,7 @@ from fastapi import FastAPI
 from app.api.planner import router as planner_router
 from app.api.routes import router
 from app.core.config import Settings
-from app.planner.catalog import RouteCatalog
+from app.planner.network import Network
 from app.planner.serpapi import GoogleFlights
 from app.services.duffel_client import DuffelClient
 from app.services.flight_service import FlightService
@@ -16,6 +16,7 @@ settings = Settings()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    app.state.network = Network.from_bundled_data()
     duffel = DuffelClient(
         token=settings.duffel_api_token,
         base_url=settings.duffel_base_url,
@@ -25,7 +26,6 @@ async def lifespan(app: FastAPI):
     app.state.flight_service = FlightService(duffel)
     try:
         async with httpx.AsyncClient(timeout=35) as client:
-            app.state.catalog = RouteCatalog(client)
             key = settings.serpapi_api_key
             app.state.google_flights = GoogleFlights(client, key.get_secret_value() if key else "")
             yield

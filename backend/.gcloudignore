@@ -4,3 +4,4 @@
 !app/
 !app/**/
 !app/**/*.py
+!app/planner/data/airline_routes.json

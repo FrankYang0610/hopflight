@@ -1,7 +1,9 @@
 """Resolve airport names and select a gateway for separate-ticket searches."""
 
+import json
 import unicodedata
 from collections import defaultdict
+from pathlib import Path
 
 from app.schemas.flights import AirportReference
 
@@ -11,6 +13,12 @@ def fold(text: str) -> str:
 
 
 class Network:
+    @classmethod
+    def from_bundled_data(cls) -> "Network":
+        path = Path(__file__).parent / "data" / "airline_routes.json"
+        with path.open("rb") as source:
+            return cls(json.load(source))
+
     def __init__(self, records: dict):
         self.airports = {}
         self.edges = {}

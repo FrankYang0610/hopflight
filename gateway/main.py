@@ -12,7 +12,9 @@ from jwt.exceptions import PyJWKClientConnectionError, PyJWKClientError
 app = Flask(__name__, static_folder=None)
 app.config["MAX_CONTENT_LENGTH"] = 8192
 firebase = firebase_admin.initialize_app(options={"projectId": os.environ["FIREBASE_PROJECT_ID"]})
-android_app_id = os.environ["ANDROID_FIREBASE_APP_ID"]
+mobile_app_ids = {os.environ["ANDROID_FIREBASE_APP_ID"]}
+if ios_app_id := os.getenv("IOS_FIREBASE_APP_ID"):
+    mobile_app_ids.add(ios_app_id)
 backend_url = os.environ["BACKEND_URL"].rstrip("/")
 route_path = "/api/v1/planner/routes"
 
@@ -28,7 +30,7 @@ def search():
         return {"detail": "App verification is temporarily unavailable."}, 503
     except (ValueError, PyJWKClientError):
         return {"detail": "The App Check token is invalid or expired."}, 401
-    if claims["app_id"] != android_app_id:
+    if claims["app_id"] not in mobile_app_ids:
         return {"detail": "This app cannot access HopFlight."}, 403
 
     query = request.get_json()

@@ -1,0 +1,14 @@
+{
+  "fill": { "solid": "srgb:0.02745,0.42745,0.60000,1" },
+  "groups": [
+    {
+      "name": "Aircraft",
+      "layers": [
+        { "name": "Aircraft", "image-name": "Aircraft.png", "glass": true }
+      ],
+      "translucency": { "enabled": true, "value": 0.28 },
+      "shadow": { "kind": "neutral", "opacity": 0.32 }
+    }
+  ],
+  "supported-platforms": { "squares": ["iOS"] }
+}

@@ -40,7 +40,10 @@ private enum class Page { Search, Results, Map }
 private enum class Picker { From, To, Adults, Stops, Cabin }
 
 @Composable
-fun FlightPlanner(model: PlannerViewModel = viewModel(), findAirports: suspend (String) -> List<Airport> = AirportDirectory::suggestions) {
+fun FlightPlanner(
+    model: PlannerViewModel = viewModel(),
+    findAirports: suspend (String) -> List<Airport> = (LocalContext.current.applicationContext as HopFlightApplication).airportDirectory::suggestions
+) {
     val query = model.query
     var page by rememberSaveable { mutableStateOf(Page.Search) }
     var beforeMap by rememberSaveable { mutableStateOf(Page.Search) }

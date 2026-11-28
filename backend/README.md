@@ -45,9 +45,9 @@ service_url=$(gcloud run services describe hopflight-api --project "$project_id"
 curl -fsS -H "Authorization: Bearer $(gcloud auth print-identity-token)" "$service_url/health"
 ```
 
-## Android access to the private backend
+## Mobile access to the private backend
 
-The mobile gateway exposes `POST /api/v1/planner/routes`. It verifies the Firebase App Check token and the Android app ID, then uses its own Cloud Run identity to call that one route. The gateway needs the Invoker role on the private backend. The SerpApi secret remains with the backend.
+The mobile gateway exposes `POST /api/v1/planner/routes`. It verifies the Firebase App Check token and checks the app ID against its registered mobile clients. It then uses its own Cloud Run identity to call that route. The gateway needs the Invoker role on the private backend. The SerpApi secret remains with the backend.
 
 To deploy the gateway from the repository root, use the same Cloud project and region as the backend. Register the Android app in Firebase first and copy its app ID from Project settings. The Firebase project can be separate from the Cloud Run project.
 
@@ -65,7 +65,9 @@ gcloud run deploy hopflight-mobile --source ./gateway --project "$project_id" --
   --set-env-vars "FIREBASE_PROJECT_ID=$firebase_project,ANDROID_FIREBASE_APP_ID=$android_app_id,BACKEND_URL=$backend_url"
 ```
 
-Use the gateway's HTTPS URL for Android. A POST without the `X-Firebase-AppCheck` header should return HTTP 401. The original backend URL continues to require Cloud Run IAM authorization. [Firebase App Check verification](https://firebase.google.com/docs/app-check/custom-resource-backend) · [Cloud Run service-to-service authentication](https://docs.cloud.google.com/run/docs/authenticating/service-to-service)
+To enable iOS, include `IOS_FIREBASE_APP_ID` in the gateway environment when deploying this version. Use the `GOOGLE_APP_ID` from the Apple app's Firebase configuration. Both mobile apps must belong to the configured Firebase project.
+
+A POST without the `X-Firebase-AppCheck` header should return HTTP 401. The original backend URL continues to require Cloud Run IAM authorization. [Firebase App Check verification](https://firebase.google.com/docs/app-check/custom-resource-backend) · [Cloud Run service-to-service authentication](https://docs.cloud.google.com/run/docs/authenticating/service-to-service)
 
 ## Planner endpoints
 
@@ -97,7 +99,9 @@ The [SerpApi Google Flights API](https://serpapi.com/google-flights-api) receive
 
 If the whole-trip search succeeds but returns no eligible itinerary, the planner can try separate tickets through one gateway serving the destination. It looks up the inbound ticket and checks up to two local departure dates for the onward ticket. The flights must meet at the same airport with 90 minutes to 18 hours between tickets and satisfy the overall stop limit. This costs at most three extra searches. Provider errors and nonstop-only queries do not trigger separate-ticket searches.
 
-The [airport directory](https://github.com/Jonty/airline-route-data) supplies city lookups, coordinates, time zones and possible gateways. The backend caches it for 15 minutes and revalidates it using its ETag. Flight dates, times and fares come from SerpApi.
+At startup, the backend loads the bundled airport directory into memory for city lookups, coordinates, time zones and gateway selection. Flight dates, times and fares come from SerpApi. [Bundled airport directory](app/planner/data/airline_routes.json)
+
+The backend, Android and iOS each bundle a copy of the same [upstream file at revision `ff16a07`](https://github.com/Jonty/airline-route-data/blob/ff16a0749fd642e469a5f561a984e77ae3740b7f/airline_routes.json). When refreshing the snapshot, replace all three copies together.
 
 ## Optional Duffel adapter
 
