@@ -1,0 +1,713 @@
+% !TeX program = xelatex
+% Typeset twice with XeLaTeX. The pseudocode uses the CTAN package algorithm2e.
+\documentclass[11pt,a4paper]{article}
+\usepackage{fontspec}
+\setmainfont{Times New Roman}
+\newfontfamily\japanesefont[Scale=0.88]{Hiragino Mincho ProN}
+\newfontfamily\traditionalchinesefont[Scale=0.88]{Songti TC}
+\newfontfamily\koreanfont[Scale=0.88]{AppleMyungjo}
+\usepackage[margin=24mm]{geometry}
+\usepackage{graphicx,booktabs,tabularx,amsmath,tikz}
+\graphicspath{{report/}}
+\usetikzlibrary{arrows.meta,decorations.pathreplacing,fit,positioning}
+\usepackage[ruled,vlined,linesnumbered]{algorithm2e}
+\DontPrintSemicolon
+\SetAlgoNoEnd
+\SetAlgoNlRelativeSize{-1}
+\SetAlgoInsideSkip{smallskip}
+\SetAlgoCaptionSeparator{.\enspace}
+\SetAlCapNameFnt{\normalfont}
+\SetKwInput{KwIn}{Input}
+\SetKwInput{KwOut}{Output}
+\SetKw{Return}{return}
+\SetKwFunction{FitRect}{FitRect}
+\usepackage[font=small,labelfont=bf]{caption}
+\renewcommand{\figurename}{Fig.}
+\usepackage[linktoc=all,pdfborder={0 0 0.5},pdftitle={HopFlight Project Report},pdfauthor={YANG Xikun and BAUER Elijah Charles},pdflang={en}]{hyperref}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.48em}
+\setcounter{tocdepth}{2}
+\raggedbottom
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\renewcommand{\arraystretch}{1.22}
+\definecolor{inkblue}{HTML}{15526D}
+\definecolor{paperblue}{HTML}{EFF6F9}
+\tikzset{typebox/.style={draw=inkblue!65,fill=paperblue,rounded corners=2pt,align=center,inner sep=6pt,font=\small},
+         rel/.style={-{Stealth[length=2mm]},draw=inkblue,semithick},
+         reltext/.style={font=\footnotesize,align=center,fill=white,inner sep=2pt}}
+\newcommand{\screen}[2]{\begin{minipage}[t]{.47\linewidth}\centering\includegraphics[height=100mm]{#1}\par\small #2\end{minipage}}
+\newcommand{\lead}[1]{\par\medskip\textbf{#1}\par\nobreak}
+\definecolor{routeink}{HTML}{87411F}
+\newcommand{\mapCentersScreenshot}{%
+\begin{tikzpicture}[x=30.44mm,y=66mm,
+  leader/.style={draw=inkblue,semithick,preaction={draw=white,line width=1.4pt}},
+  dimension/.style={{Stealth[length=1.2mm]}-{Stealth[length=1.2mm]},thin},
+  callout/.style={anchor=west,align=left,font=\small,inner sep=1pt}]
+\node[anchor=south west,inner sep=0pt] at (0,0) {\includegraphics[height=66mm]{ios-saved-trips.jpg}};
+\draw[black!40,thin] (0,0) rectangle (1,1);
+\draw[black!65,thin] (0,1) -- (0,1.046) (1,1) -- (1,1.046);
+\draw[dimension] (0,1.032) -- node[midway,fill=white,inner sep=1pt] {$L$} (1,1.032);
+\draw[black!65,thin] (0,0) -- (-.36,0) (0,1) -- (-.36,1);
+\draw[dimension] (-.33,0) -- node[midway,fill=white,inner sep=1pt] {$F$} (-.33,1);
+\draw[inkblue,thin] (0,.517) -- (-.16,.517) (0,.931) -- (-.16,.931);
+\draw[dimension,inkblue] (-.13,.931) -- node[midway,left,inner sep=1pt] {$t$} (-.13,1);
+\draw[dimension,inkblue] (-.13,.517) -- node[midway,fill=white,inner sep=1pt] {$V$} (-.13,.931);
+\draw[inkblue,densely dashed,thin,preaction={draw=white,line width=1pt}] (0,.931) -- (1,.931) (0,.517) -- (1,.517);
+% Image coordinates are fractions measured from the lower left of the iPhone screenshot.
+% V is inset by 18/393 horizontally and 20/852 vertically for the fit.
+\draw[dimension,inkblue] (.046,.907) -- node[pos=.32,below,inner sep=.5pt] {$a$} (.954,.907);
+\draw[inkblue,thin] (.954,.907) -- (1.31,.907) (.954,.540) -- (1.31,.540);
+\draw[dimension,inkblue] (1.27,.540) -- node[midway,right,inner sep=1pt] {$b$} (1.27,.907);
+% The west/east bounds are HKG and SEA; the north/south bounds are ANC and HKG.
+\draw[routeink,line width=.8pt,dash pattern=on 2.5pt off 1pt] (.045,.618) rectangle (.953,.803);
+\draw[routeink,thin] (.045,.803) -- (.045,.852) (.953,.803) -- (.953,.852)
+                          (.953,.803) -- (1.10,.803) (.953,.618) -- (1.10,.618);
+\draw[dimension,routeink] (.045,.848) -- node[pos=.68,above,inner sep=.5pt] {$w$} (.953,.848);
+\draw[dimension,routeink] (1.07,.618) -- node[midway,right,inner sep=1pt] {$h$} (1.07,.803);
+\coordinate (fullCenter) at (.5,.5);
+\coordinate (visibleCenter) at (.5,.724);
+\draw[leader] (visibleCenter) -- (.85,.56) -- (.85,.45) -- (1.08,.45) node[callout] {Visible area center\\Route center $\mathbf R$};
+\draw[leader] (fullCenter) -- (.76,.30) -- (1.08,.30) node[callout] {Full map center\\Map center $\mathbf C$};
+\draw[leader,-{Stealth[length=1.9mm]},shorten >=.9mm] (visibleCenter) -- node[midway,left=1pt,text=black,inner sep=1pt,font=\small] {$\mathbf d$} (fullCenter);
+\filldraw[fill=white,draw=inkblue] (fullCenter) circle[radius=.8mm];
+\filldraw[fill=inkblue,draw=white,line width=.4pt] (visibleCenter) circle[radius=.8mm];
+\end{tikzpicture}}
+\newsavebox{\fitObservations}
+\newlength{\comparisonImageHeight}
+\begin{document}
+\begin{center}
+  \begin{tikzpicture}
+    \clip[rounded corners=3.5mm] (0,0) rectangle (17mm,17mm);
+    \node[anchor=south west,inner sep=0pt] at (0,0) {\includegraphics[width=17mm]{app-icon.png}};
+  \end{tikzpicture}\\[12pt]
+  {\LARGE\bfseries HopFlight}\\[10pt]
+  {\large YANG Xikun and BAUER Elijah Charles}
+\end{center}
+{\setlength{\parskip}{0pt}\tableofcontents}
+
+\clearpage
+\section{Project overview}\label{sec:overview}
+HopFlight makes both short flights and long-haul journeys with transfers around the world easy to follow on mobile devices, especially iOS devices. A traveler can see the whole route on one map, check how much time they have between flights and save the itinerary to read offline. The two examples in this report are a short nonstop flight and a long-haul journey with multiple transfers. Both depart from Hong Kong International Airport \mbox{(HKG, Traditional Chinese: {\traditionalchinesefont 香港國際機場}, Hong Kong)}.
+
+\textbf{Hong Kong to Seoul (HKG-ICN)} is our nonstop example. The flight lands at Incheon International Airport \mbox{(Korean: {\koreanfont 인천국제공항}, Incheon)}, which serves Seoul. With such a straightforward nonstop trip, the traveler mainly needs to compare fares and departure times, then open a flight to check when it arrives.
+
+Our \textbf{Hong Kong to Unalaska (HKG-DUT)} itinerary has four \textit{flight legs} (each leg runs from one takeoff to the next landing) and three transfers. The trip ends at Tom Madsen Airport (Dutch Harbor Airport, Unalaska, Alaska). Dutch Harbor (Aleut: Udakhta, Russian: Датч-Харбор) is a bay within the City of Unalaska (Aleut: Iluulux̂, Russian: Уналашка)~\cite{unalaskanames,dutchharbornames}.\footnote{The city spans two islands in the Aleutians, \href{https://en.wikipedia.org/wiki/Unalaska_Island}{Unalaska Island} (Aleut: Nawan-Alaxsxa, lit.\ “the mainland along there”) \cite{aleutianatlas} and \href{https://en.wikipedia.org/wiki/Amaknak_Island}{Amaknak Island} (Aleut: Amaxnax̂, lit.\ “burial place”). \cite{orth} Locals call the bridge between them the “Bridge to the Other Side.” \cite{unalaskanames} The local Indigenous language, \href{https://en.wikipedia.org/wiki/Aleut_language}{Unangam Tunuu (Aleut)}, is one of Alaska's official languages, alongside English. \cite{alaskalanguages} In addition, Russian place names have been used here since at least the early 1800s. \cite{unalaskahistory} The city's 2025 hazard mitigation plan lists the Aleut and Russian names for Unalaska side by side. \cite{unalaskaplan}} When you book a flight to Unalaska, you may see Dutch Harbor (DUT) listed as your destination. On such a complex trip, the traveler mainly needs to know where to transfer, how long each layover lasts and whether the next flight is on a separate ticket.
+
+\begin{figure}[ht]
+\centering
+\begin{minipage}[c]{.51\linewidth}
+\textbf{How to read the route with multiple transfers.} \figurename~\ref{fig:saved} shows a saved example from Hong Kong to Unalaska. The three transfer airports are Seoul Incheon (ICN), Seattle (SEA) and Anchorage (ANC). The line from Seoul reaches Seattle before the route turns back toward Alaska. The overnight layover in Seattle accounts for over 19 hours of the trip. Section~\ref{sec:unalaska} shows how to read the transfer times.
+
+\medskip
+On the iPhone, a traveler can search by city or airport code, set a date and a stop limit (the maximum number of transfers allowed), compare one-way fares in Hong Kong dollars (HKD), and open each result to read its flight and transfer times. A bookmark saves the itinerary on the phone. The traveler can reopen it when they lose their internet connection.
+\end{minipage}\hfill
+\begin{minipage}[c]{.44\linewidth}\centering\includegraphics[height=88mm]{ios-saved-trips.jpg}\end{minipage}
+\caption{The Saved trips screen on an iPhone. The Hong Kong to Unalaska itinerary has four flight legs and three transfers. Each code in the saved row has a marker on the map.}\label{fig:saved}
+\end{figure}
+
+\lead{What HopFlight does in a flight search}
+Google Flights supplies dated flight offers through SerpApi. HopFlight checks those offers against the search, removes duplicates and displays the flight legs. When a successful search returns no eligible itinerary, our backend can try to connect two separately priced tickets. Section~\ref{sec:connections} explains when it does this and which transfers it accepts.
+
+\clearpage
+\section{System design}
+\subsection{Architecture and components}\label{sec:arch}
+\textbf{Selecting an airport} and \textbf{searching for flights} are consecutive steps that use different data. For example, when you type \texttt{ICN}, the app finds Incheon International Airport in the airport directory stored on your iPhone. You can select it as your destination even when offline. Once you have selected Hong Kong (HKG) and Incheon (ICN), tapping \textbf{Continue} sends the airport codes, departure date and other search criteria to the mobile gateway. The backend then looks up which flights are available that day and how much they cost.
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[node distance=7mm,
+  tier/.style={draw=inkblue!60,dashed,rounded corners=2pt,inner sep=2.5mm},
+  tierlabel/.style={anchor=west,fill=white,text=inkblue,font=\footnotesize,inner xsep=2pt,inner ysep=0pt}]
+\node[typebox,text width=34mm] (phone) {iPhone\\SwiftUI and MapKit};
+\node[typebox,text width=39mm,right=10mm of phone] (gateway) {Mobile gateway\\Flask on Cloud Run};
+\node[typebox,text width=36mm,right=10mm of gateway] (api) {Private flight API\\FastAPI on Cloud Run};
+\node[typebox,text width=34mm,below=14mm of phone] (local) {Airport directory\\and saved trips};
+\node[typebox,text width=36mm,below=14mm of api] (source) {SerpApi\\Google Flights offers};
+\node[tier,fit=(phone)(local)] (clientTier) {};
+\node[tier,fit=(gateway)] (proxyTier) {};
+\node[tier,fit=(api)] (serverTier) {};
+\node[tier,fit=(source)] (provider) {};
+\node[tierlabel] at ([xshift=2mm]clientTier.north west) {Client tier};
+\node[tierlabel] at ([xshift=2mm]proxyTier.north west) {Proxy tier};
+\node[tierlabel] at ([xshift=2mm]serverTier.north west) {Server tier};
+\node[tierlabel] at ([xshift=2mm]provider.south west) {External provider};
+\draw[rel] (phone) -- (gateway);
+\draw[rel] (gateway) -- (api);
+\draw[rel] (phone) -- node[reltext,right]{local read/write$^{*}$} (local);
+\draw[rel] (api) -- node[reltext,left]{dated search} (source);
+\end{tikzpicture}
+\caption[Components for airport lookup and fare search]{The dashed boxes mark the client, proxy and server tiers in the \textit{three-tier architecture}~\cite[pg.~3]{mobile}. SerpApi is the external fare provider. A fare request travels from left to right. The reply follows the same path back. $^{*}$The phone reads its bundled directory and writes bookmarks to a separate SwiftData store.}\label{fig:arch}
+\end{figure}
+
+\lead{How HopFlight components communicate across boundaries}
+A \textit{boundary} is the interface through which two components exchange data. In Fig.~\ref{fig:arch}, the fare request crosses one boundary when the iPhone app sends it to the mobile gateway and another when the gateway forwards it to the private flight API.
+
+\textbf{Phone to gateway.} The app sends the two airport codes, departure date, number of adults, cabin and maximum number of stops. It includes a Firebase App Check token in the request header. The gateway verifies the token and checks that the app ID is on its allowlist. This gives the gateway evidence that the request came from an allowed app. A traveler can search without creating a passenger account. \cite{firebase}
+
+\textbf{Gateway to backend.} The gateway presents a Google ID token to identify itself to the private flight API. Cloud Run checks whether that identity has permission to invoke the service.~\cite{cloudrun} The token identifies the caller (authentication)~\cite[pg.~5]{security}. The permission check establishes whether the caller has “the right to perform certain actions” (authorization)~\cite[pg.~8]{security}. The backend uses its SerpApi key to request fares, then returns the itineraries and airport details through the gateway.
+
+\textbf{Some client features work offline.} In Lecture 5 (\textit{Wireless Mobile Internet}), Dr.~Lou describes how a \textit{smart client} provides “access to the data without wireless connectivity”~\cite[pg.~13]{mobile}. In our HopFlight app on the iPhone, you can look up an airport in the bundled directory or reopen an itinerary saved in SwiftData while offline. However, checking a new fare requires a network connection.
+
+\clearpage
+\subsection{Flight search and transfers}\label{sec:connections}
+\begingroup
+\linespread{0.98}\selectfont
+HopFlight searches in two stages, \textbf{(1)} for the whole journey (one booking covers the trip from origin to destination), and \textbf{(2)} for two \textit{separate tickets} (two bookings for each part of the trip) that together form a journey from the origin to the destination. If the first stage finds a match, HopFlight directly returns the results without proceeding to the second stage. If it finds none and the traveler allows transfers, HopFlight proceeds to the second stage.
+
+\textbf{Search for the whole trip first.} Suppose you want to fly from Hong Kong (HKG) to Unalaska (DUT). HopFlight asks SerpApi for Google Flights offers from HKG all the way to DUT on your departure date. A whole-trip offer can include transfers.~\cite{serp} Our backend checks the airports, local departure date and stop limit (as mentioned earlier, the maximum number of transfers allowed). It lists the lowest fare first, breaks price ties by total travel time and puts offers without a price last. If the same flight numbers, airports and times appear twice, it keeps the higher-ranked offer.
+
+\lead{When does HopFlight try two separate tickets?}
+If the search finds no matching itinerary and you allow transfers, HopFlight looks for one airport where you could switch tickets. It starts with airports that have a route into DUT in the bundled directory. It prefers one served nonstop from HKG, then one serving more destinations, and finally the first airport code alphabetically. In most cases, Anchorage (ANC) ranks first because Anchorage-Dutch Harbor is almost the only air route to Dutch Harbor. HopFlight therefore searches for HKG to ANC and ANC to DUT separately (note that HKG-ANC can itself include transfers because this is a common route).
+
+It is worth noting that SerpApi can provide flights and fares, but it may be unable to put together the entire itinerary. This is the main function of our backend - it chooses where to split the trip and checks which tickets fit together. The backend then queries SerpApi separately for each part to put together the complete itinerary.
+
+\begin{algorithm}[H]
+\small
+\caption{Search from departure airport $D$ to arrival airport $A$}\label{alg:search}
+\KwIn{Airports $D$ and $A$, departure date, cabin, number of adults and maximum number of stops}
+Search $D \to A$ on the requested date and keep offers that match the search\;
+\lIf{the search fails}{\Return the provider error}
+\lIf{offers match or the search is nonstop only}{\Return offers sorted by fare, then duration (remove duplicate)}
+List the candidate transfer airports $T_i$ with a nonstop route to $A$, excluding $D$ and $A$\;
+Choose one $T_i$, preferring a nonstop link from $D$, then more destinations, then alphabetical airport code\;
+\lIf{no $T_i$ is available or its time zone is unknown}{\Return an empty list}
+Find priced $D \to T_i$ tickets departing on the requested date\;
+Find priced onward tickets from $T_i$ to $A$ that depart after arrival at $T_i$\;
+\ForEach{pair of tickets via $T_i$}{
+  $\mathit{wait\_time} \gets$ departure from $T_i$ on ticket two $-$ arrival at $T_i$ on ticket one, in UTC\;
+  Skip the pair if $\mathit{wait\_time} < 90$ minutes or $\mathit{wait\_time} > 18$ hours\;
+  Skip the pair if the combined trip exceeds the stop limit\;
+  Add the trip to the results with the two fares added together and a self-transfer at $T_i$\;
+}
+\Return the combined trips sorted by fare, then duration (remove duplicate)\;
+\end{algorithm}
+
+\textbf{A note on the wait time during a transfer.} As Algorithm~\ref{alg:search} shows, HopFlight requires at least 90 minutes between separate tickets (if you have less than 90 minutes, you will have to rush, and if your previous flight is delayed or lands late, you will miss the connecting flight) and at most 18 hours (to avoid an excessively long layover). For example, assume that the first ticket arrives at ANC at 23:30 and there are two onward flights after midnight, one at 00:30 and the other at 02:00. The 00:30 flight gives the traveler just an hour to transfer, so HopFlight skips it. The 02:00 flight gives them 2.5~hours, comfortably above the 90-minute minimum, so HopFlight considers this flight. We then assume that the first ticket costs HKD~700 and the second costs HKD~220. The app shows HKD~920 (HKD~700 + HKD~220) and marks ANC as a \textit{self-transfer}. This means that, in practice, the traveler must check baggage, immigration and check-in requirements for the second ticket.
+
+\par\endgroup
+\clearpage
+\subsection{Swift concepts}
+Swift is the main programming language for native iOS apps today.~\cite{swiftpathway} An interesting bit of history is that early iPhone apps were written primarily in Objective-C.~\cite{objectivec} When Apple introduced Swift in 2014, developers could add Swift code to their existing Objective-C apps and adopt the new language gradually.~\cite{swiftpathway} In this project, we wrote the entire HopFlight iOS app in Swift. We briefly introduce some important Swift concepts and explain how HopFlight uses them.
+
+\textbf{Structures and classes.} Both define types with \textit{properties} that store or compute values and \textit{methods} that perform actions.~\cite{swifttypes} A structure (\texttt{struct}) is a value type, so assigning it to another variable gives you a copy that you can edit independently. A class (\texttt{class}) is a reference type, so when you assign an instance to another variable, both variables refer to the same object and changes made through one are visible through the other.
+
+\textbf{Protocols and views.} A \textit{protocol} specifies requirements for a type.~\cite{swiftview} A type that meets them \textit{conforms} to the protocol. For example, a custom SwiftUI view conforms to \texttt{View} by providing a \texttt{body} property that describes what appears on screen.
+
+\textbf{Encoding and decoding.} Encoding converts a Swift value into a representation such as JSON.~\cite{swiftcodable} Decoding reconstructs a value from that representation. The \texttt{Encodable} and \texttt{Decodable} protocols describe these two capabilities. \texttt{Codable} combines both.
+
+\textbf{Persistent models.} In SwiftData, the \texttt{@Model} macro marks a class whose instances can be saved.~\cite{swiftdata} A \textit{model context} tracks changes to those instances. HopFlight saves bookmarked trips in its local SwiftData store on the iPhone, so they are available when the app reopens.
+
+\clearpage
+\subsection{Mobile-side class diagrams}\label{sec:classes}
+\begingroup
+\setlength{\intextsep}{6pt plus 2pt minus 2pt}
+The following two class diagrams show how the HopFlight iOS app handles searches and saved trips. Each box on the iOS side carries the name of a Swift type in the project. For example, \texttt{FlightSearch} represents a flight search, and \texttt{Itinerary} represents a trip.
+
+\begin{enumerate}
+\item How do search results appear after you tap \textbf{Continue}? The app passes your selected airports, departure date and other search criteria to the results screen. The screen uses those criteria to search for flights and then lists the itineraries it receives (Fig.~\ref{fig:search-types}).
+\item What does the phone save when you tap the bookmark button? The app saves a snapshot of the itinerary as it appears at that moment, including its flight legs, fare and transfer details (Fig.~\ref{fig:saved-types}). The phone retains this snapshot so you can reopen it later.
+\end{enumerate}
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[node distance=12mm]
+\node[typebox,text width=36mm] (panel) {\textbf{SearchPanel}\\chooses options};
+\node[typebox,text width=36mm,right=18mm of panel] (query) {\textbf{FlightSearch}\\airports, date, filters};
+\node[typebox,text width=36mm,below=14mm of panel] (results) {\textbf{ResultsView}\\lists the offers};
+\node[typebox,text width=36mm,right=18mm of results] (api) {\textbf{PlannerAPI}\\search(\textit{query})};
+\node[typebox,text width=36mm,right=10mm of api] (response) {\textbf{SearchResponse}\\results(for: ...)};
+\node[typebox,text width=38mm,below=28mm of api] (gateway) {\textbf{Mobile gateway}\\Flask on Cloud Run};
+\node[draw=inkblue!70,dashed,rounded corners=2pt,fit=(gateway),inner xsep=12mm,inner ysep=4mm,
+  label={[font=\footnotesize,text=inkblue,inner sep=1.5pt]below:Cloud service (proxy tier)}] (gatewayBoundary) {};
+\draw[rel] (panel) -- node[reltext]{edits} (query);
+\draw[rel] (panel) -- node[reltext,right]{opens} (results);
+\draw[rel] (results) -- node[reltext]{calls} (api);
+\draw[rel] (api) -- node[reltext,above]{decodes} (response);
+\draw[rel] ([xshift=-4mm]api.south) -- node[reltext,left,pos=.4]{HTTPS POST} ([xshift=-4mm]gateway.north);
+\draw[rel] ([xshift=4mm]gateway.north) -- node[reltext,right,pos=.6]{JSON reply} ([xshift=4mm]api.south);
+\end{tikzpicture}
+\caption{SearchPanel passes a copy of the selected search to ResultsView. PlannerAPI sends the search across the dashed boundary to the mobile gateway. On the iPhone, PlannerAPI decodes the reply into a SearchResponse and returns the itineraries to ResultsView.}\label{fig:search-types}
+\vspace{8mm}
+\end{figure}
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}
+\node[typebox,text width=34mm] (trip) {\textbf{SavedTrip}\\key, savedAt, snapshot};
+\node[typebox,text width=34mm,right=16mm of trip] (item) {\textbf{Itinerary}\\legs, fare, layovers};
+\node[typebox,text width=34mm,right=16mm of item] (leg) {\textbf{FlightLeg}\\flight number, times};
+\node[typebox,text width=34mm,below=11mm of leg] (airport) {\textbf{Airport}\\code, timezone, coordinates};
+\draw[rel,dashed] (trip) -- node[reltext,above]{encodes 1} (item);
+\draw[rel] (item) -- node[reltext,above]{1 or more} (leg);
+\draw[rel] (leg) -- node[reltext,left]{from and to} (airport);
+\end{tikzpicture}
+\caption{An itinerary contains flight legs in travel order. The dashed arrow represents a JSON snapshot. SwiftData persists the saved record as one object.}\label{fig:saved-types}
+\end{figure}
+
+\par\endgroup
+\clearpage
+\subsection{Server-side class diagram}\label{sec:server-classes}
+When you tap \textbf{Continue} on iPhone, the Flask gateway checks the request and forwards it to the private flight API. Fig.~\ref{fig:server-types} shows the Python classes behind that search. The box with a dashed outline is the FastAPI handler function, \texttt{routes()}, which calls the classes shown around it.
+
+\begin{figure}[ht]\centering
+\begin{tikzpicture}[x=1mm,y=1mm,box/.style={typebox,text width=34mm},
+  edgeword/.style={reltext,inner sep=1pt}]
+\node[box] (network) at (-53,0) {\textbf{Network}\\resolve(), gateway()};
+\node[box,dashed,fill=white] (handler) at (0,0) {\texttt{routes()}\\FastAPI handler};
+\node[box] (query) at (53,0) {\textbf{PlannerQuery}\\airports, date, filters};
+\node[box] (provider) at (-53,-30) {\textbf{GoogleFlights}\\search()};
+\node[box] (result) at (0,-30) {\textbf{SearchResult}\\itineraries, places};
+\node[box] (airport) at (53,-30) {\textbf{AirportReference}\\code, timezone, location};
+\node[box] (trip) at (0,-62) {\textbf{Itinerary}\\flights, fare, transfers};
+\node[box] (leg) at (53,-62) {\textbf{Flight}\\airports, number, times};
+\draw[rel] (query) -- node[edgeword,above]{input} (handler);
+\draw[rel] (handler) -- node[edgeword,above]{uses} (network);
+\draw[rel] (handler.south west) -- node[edgeword,sloped,above]{calls search()} (provider.north east);
+\draw[rel] (handler) -- node[edgeword,right]{returns} (result);
+\draw[rel] (result) -- node[edgeword,above]{places} (airport);
+\draw[rel] (result) -- node[edgeword,right]{0 or more} (trip);
+\draw[rel] (trip) -- node[edgeword,above]{flights} (leg);
+\end{tikzpicture}
+\caption{Python classes used for a flight search. Each \texttt{SearchResult} contains the matching itineraries and the airport records needed to display them.}\label{fig:server-types}
+\end{figure}
+
+\textbf{How does the server find a trip?} FastAPI reads the search criteria into a \texttt{PlannerQuery}. The handler uses \texttt{Network.resolve()} to look up the airports and calls \texttt{GoogleFlights.search()} to ask SerpApi for the whole trip. If the search returns no matches and the traveler allows transfers, the handler calls \texttt{separate\_tickets()}. This function uses \texttt{Network.gateway()} to select a transfer airport and searches for tickets to and from it.
+
+\textbf{What does the server send back?} Each \texttt{Flight} describes one leg. An \texttt{Itinerary} lists the legs in travel order, the waits between them and the total fare. For separate tickets, \texttt{separate\_at} identifies the first flight on the second ticket. Finally, \texttt{SearchResult.from\_itineraries()} sorts and deduplicates the itineraries and includes one \texttt{AirportReference} per airport used. The gateway forwards this response to the phone.
+
+\clearpage
+\section{UI design on iPhone}\label{sec:glass}
+\subsection{\textit{Liquid Glass}}
+Apple unveiled \textit{Liquid Glass} in 2025, bringing the layered aesthetic of visionOS to iOS 26 through translucent surfaces that reflect light and refract the content beneath them.~\cite{glasslaunch} Apple describes \textit{Liquid Glass} as a material for controls and navigation that \textit{sit above the content} (for example, in Fig.~\ref{fig:iphone-search}, the round map-style button floats over the map).~\cite{glassintro,glasscustom} More broadly, in HopFlight, the map, the flight times and the fare are the \textit{content} in the terminology of \textit{Liquid Glass}. The interface elements a traveler touches to change the map, switch pages or continue a search are the \textit{controls}.
+
+\subsection{UI structure}
+SwiftUI and UIKit are Apple's frameworks for building iOS user interfaces. We built HopFlight's screens and its floating search card in SwiftUI, with embedded UIKit views for the map and the tab selector at the bottom of the screen.
+
+In Fig.~\ref{fig:iphone-search}, the rounded card titled \textbf{Find flights} floats over the lower part of the map. This card is a SwiftUI \textit{sheet}. Travelers use it to choose their airports, departure date and search options. Dragging the handle at the top of the card down reveals more of the map, while dragging it up gives the form more room.
+
+ \begin{figure}[ht]\centering
+\begin{minipage}[c]{.43\linewidth}\centering
+\begin{tikzpicture}
+\node[anchor=south west,inner sep=0pt,outer sep=0pt] (phone) at (0,0) {\includegraphics[height=105mm]{ios-find-flights.jpg}};
+\begin{scope}[x={(phone.south east)},y={(phone.north west)},overlay,
+  tag/.style={inner sep=1pt,font=\small,text=inkblue},
+  pointer/.style={-{Stealth[length=1.7mm]},draw=inkblue,semithick,preaction={draw=white,line width=1.5pt}}]
+% Coordinates are fractions of the screenshot, measured from its lower left.
+\foreach \id/\lx/\tx/\level in {
+  A/1.14/.951/.882, B/1.14/.951/.808,
+  C/-.14/.068/.395, D/1.14/.937/.395,
+  E/1.14/.927/.309, F/-.14/.070/.243,
+  H/-.14/.165/.079, I/1.14/.932/.071}{
+  \node[tag] (tag\id) at (\lx,\level) {\textbf{\id}};
+  \draw[pointer] (tag\id) -- (\tx,\level);
+}
+\node[tag] (tagG) at (.61,.452) {\textbf{G}};
+\draw[pointer] (tagG) -- (.535,.415);
+\end{scope}
+\end{tikzpicture}
+\caption{The iPhone search screen.}\label{fig:iphone-search}
+\end{minipage}\hfill
+\begin{minipage}[c]{.51\linewidth}
+\textbf{Over the map.} The circle at the top right (\textbf{A}) switches between the street map and the satellite map. If you select one airport, tap Fit route (\textbf{B}) to center it above the card and show a surrounding area roughly 120~km wide and 120~km tall. If you select both airports, the same button adjusts the map so you can see both markers together above the card.
+
+\medskip
+\textbf{On the sheet.} The large airport codes for departure (\textbf{C}) and arrival (\textbf{D}) identify the two airports. Tap the date (\textbf{E}) to choose your departure day (the default is tomorrow). Tap Search options (\textbf{F}) to open the Flight options screen, where you can choose the number of adults, cabin class and maximum number of stops. Tap the swap button (\textbf{G}) to switch the departure and arrival airports. It uses the same circular glass style as the map buttons.
+
+\medskip
+\textbf{Along the bottom.} Tap Find flights (\textbf{H}) to open the search form or Saved trips to see the trips you have saved. Once you have chosen your airports and departure date, tap the blue \textbf{Continue} button (\textbf{I}) to search for flights.
+\end{minipage}
+\end{figure}
+
+\clearpage
+\subsection{Two destinations and one action}
+The selector at the bottom lets you switch between \textbf{Find flights} and \textbf{Saved trips}. On the search page, you can tap the blue, capsule-shaped \textbf{Continue} button to the right of the selector to search for flights. When you switch to \textbf{Saved trips}, the button disappears. Its space stays empty, so the selector remains in the same place on both pages, as shown in Fig.~\ref{fig:controls}.
+
+\begin{figure}[ht]\centering
+\begin{minipage}[b]{.48\linewidth}\centering\begin{tikzpicture}
+\node[anchor=south west,inner sep=0pt,outer sep=0pt] (controls) at (0,0) {\includegraphics[width=\linewidth]{ios-search-controls.jpg}};
+\begin{scope}[x={(controls.south east)},y={(controls.north west)}]
+\draw[inkblue,line width=.45pt] (.584,.55) -- (.584,.89)
+                                (.600,.55) -- (.600,.89);
+\node[anchor=south,font=\footnotesize,text=inkblue,inner sep=1pt] (gapSize) at (.592,.89) {7 points};
+\node[anchor=south,font=\small\bfseries,text=inkblue,inner sep=.5pt] at (gapSize.north) {A};
+\end{scope}
+\end{tikzpicture}\\[-1pt]\small Find flights\end{minipage}\hfill
+\begin{minipage}[b]{.48\linewidth}\centering\includegraphics[width=\linewidth]{ios-saved-controls.jpg}\\[-1pt]\small Saved trips\end{minipage}
+\caption{Bottom controls on the same iPhone. When the traveler switches to Saved trips, the tab selector stays in place and the Continue button disappears.}\label{fig:controls}
+\end{figure}
+
+The pages live in a SwiftUI \texttt{TabView}. The visible selector wraps a UIKit \texttt{UISegmentedControl}, which handles taps, dragging and the moving selection (on iOS 26 and later, as you drag from Find flights to Saved trips, the \textit{Liquid Glass} highlight follows your finger and changes shape slightly, like a piece of jelly being nudged along).~\cite{glassintro} SwiftUI displays the icon and text for each option, such as the bookmark icon above the words Saved trips, and UIKit, on the other hand, handles the gesture and moves the highlight when you tap an option or slide your finger from one option to the other.
+
+On iOS 26 and later, the selector uses regular glass and Continue uses the prominent glass button style. In Fig.~\ref{fig:controls}, the 7-point gap (\textbf{A}) is the empty space between the right edge of the Find flights/Saved trips selector and the left edge of the blue \textbf{Continue} button. A separate setting in \texttt{GlassEffectContainer}, set to 0 points, controls how close the two glass shapes must be before they visually merge. Note, however, that even though they share the same row, the page selector and the \textbf{Continue} button are separate controls. Earlier supported iOS versions use system material and bordered buttons. \cite{glasscustom}
+
+\lead{Keeping the title and route easy to see}
+\noindent\begin{minipage}[c]{.45\linewidth}\centering
+\begin{tikzpicture}[x=62mm,y=-62mm,
+  outline/.style={draw=inkblue,line width=.65pt,preaction={draw=white,line width=1.55pt}},
+  tag/.style={anchor=west,inner sep=1.5pt,font=\small,text=inkblue}]
+% Positions are measured from the screenshot's top left in units of its width.
+\begin{scope}
+\clip (0,.15) rectangle (1,.98);
+\node[anchor=north west,inner sep=0pt,outer sep=0pt] at (0,0) {\includegraphics[width=62mm]{ios-itinerary.jpg}};
+\end{scope}
+\draw[outline] (.025,.178) rectangle (.975,.326);
+\draw[outline] (.331,.453) rectangle (.680,.908);
+\draw[outline] (.975,.252) -- (1.025,.252) node[tag] {\textbf{A}};
+\draw[outline] (.680,.685) -- (.756,.685) node[tag,text=white] {\textbf{B}};
+\end{tikzpicture}
+\end{minipage}\hfill
+\begin{minipage}[c]{.52\linewidth}
+In (\textbf{A}), the satellite image fades behind the title and the \textbf{Back} button so you can read the title and see the arrow. When you expand the map, the same fade helps you see the title and the \textbf{Close} button.~\cite{edge}
+
+\vspace{3mm}
+The itinerary page gives the map little vertical space. We adjust the map's position and zoom so both airports and the route between them (\textbf{B}) fit below the title and buttons. On the expanded map, you can rotate the view. Tapping \textbf{Fit route} turns it back and brings the whole route into view.
+\end{minipage}\par
+
+\vspace{3mm}
+\textbf{How we tested the gestures.} Our first UI test slides from \textbf{Find flights} to \textbf{Saved trips} and checks that \textbf{Saved trips} is now selected. The second test drags the card up and checks that the \textbf{Continue} button stays in the same place on the screen. Appendix~\ref{app:glass} shows how we calculated and checked the button's position.
+
+\clearpage
+\section{Drawing and fitting the route}\label{sec:map}
+\begingroup
+\setlength{\parskip}{.28em}
+\linespread{.98}\selectfont
+Both tabs on the home screen share one full-screen MapKit map, but what it shows depends on which tab you select. \textbf{Find flights} marks the airports you select for your search. \textbf{Saved trips} draws a line for each flight in the trips you save.
+
+In \textbf{Saved trips}, a gap can show where you change airports. Suppose you fly into Narita International Airport (NRT, Japanese: \mbox{{\japanesefont 成田国際空港}}) and leave from Tokyo International Airport (Haneda, HND, Japanese: \mbox{{\japanesefont 東京国際空港}}). Both serve Tokyo, Japan. One line ends at Narita and the next starts at Haneda because you travel between them by ground.
+
+To mark NRT, the app reads Narita's latitude and longitude from the itinerary or its built-in airport directory and places the label there. It does this without using your location. Linking a place to its coordinates is an example of geographic mapping in \textit{Location Based Services}~\cite[pg.~15]{location}.
+
+\subsection{Which part of the world does the trip cover?}
+Suppose a Pacific flight connects airports at $170^\circ$E and $170^\circ$W. Using $-170^\circ$ and $170^\circ$ as the map edges gives a span of $340^\circ$. That puts the center of the map at $0^\circ$, halfway around the world from where the flight crosses the Pacific. Leave out that empty $340^\circ$ gap and the two airports span just $20^\circ$ across the $180^\circ$ meridian.
+
+For a trip with several flights, the map must also cover the bends between airports. MapKit represents each curved leg as an ordered list of points. HopFlight starts with every airport and adds points at regular steps through each list. For example, from a list of 512 points it takes points 0, 4, 8 and so on. These are the sampled route points in the algorithm. Algorithm~\ref{alg:bounds} sorts the points from west to east. Imagine placing a second copy of the map to the right. Its first point is at $W+x_1$, so we can measure the gap from the last point to the first even across the map edge. As in the two-airport example, removing the largest gap leaves the shortest span covering all the points. Fig.~\ref{fig:bounds-example} shows this for four points.
+
+\begin{algorithm}[H]
+\small
+\caption{Find a route's bounds across the date line}\label{alg:bounds}
+\KwIn{$P$ contains every airport on the trip (departure, transfers and arrival) and the points sampled along each flight path. $W$ is the world width in map points.}
+\KwOut{A rectangle covering the route, allowed to cross the edge of the map}
+$\displaystyle (x_1,\ldots,x_n) \gets \operatorname{sort}(\{p_x \bmod W \mid p\in P\})$\;
+$\displaystyle x_{n+1} \gets W + x_1$\;
+$\displaystyle k \gets \operatorname*{arg\,max}_{1\leq i\leq n}(x_{i+1}-x_i)$\;
+$\displaystyle \mathit{west} \gets x_{k+1} \bmod W$;\quad $\displaystyle \mathit{width} \gets W-(x_{k+1}-x_k)$\;
+$\displaystyle \mathit{north} \gets \min_{p\in P} p_y$;\quad $\displaystyle \mathit{south} \gets \max_{p\in P} p_y$\;
+$\mathit{bounds}\gets\texttt{MKMapRect}(x:\mathit{west},\ y:\mathit{north},\ \mathrm{width}:\mathit{width},\ \mathrm{height}:\mathit{south}-\mathit{north})$\tcp*[r]{Map rectangle}
+$\mathit{paddedBounds}\gets\texttt{Pad}(\mathit{bounds},\ \mathrm{top}:128,\ \mathrm{bottom}:128,\ \mathrm{left}:128,\ \mathrm{right}:128)$\tcp*[r]{Adds margins}
+\Return $\mathit{paddedBounds}$\;
+\end{algorithm}
+
+\noindent\begin{minipage}{\linewidth}\centering
+\captionsetup{type=figure}
+\begin{tikzpicture}[x=1cm,y=1cm,font=\small,>=Stealth,
+  measure/.style={<->,thin}, airport/.style={circle,draw=inkblue,fill=inkblue,inner sep=1.8pt},
+  sample/.style={circle,draw=inkblue,fill=white,line width=.7pt,inner sep=1.6pt}]
+\node[anchor=west] at (0,2.75) {\textbf{A}\quad Find the largest gap};
+\draw[measure] (0,2.1) -- (6.3,2.1) node[midway,fill=white] {world width $W$};
+\draw[gray] (0,1.35) -- (6.85,1.35);
+\foreach \x/\lab in {0/0,6.3/W} {
+  \draw (\x,1.23) -- (\x,1.47) node[above=1pt] {$\lab$};
+}
+\foreach \x/\id/\kind in {.48/1/sample,1.22/2/airport,5.08/3/airport,5.77/4/sample} {
+  \node[\kind,label=below:$x_{\id}$] at (\x,1.35) {};
+}
+\node[sample,label=below:$x_1'$] at (6.78,1.35) {};
+\draw[measure,routeink] (1.22,.55) -- (5.08,.55) node[midway,below] {largest gap ($k=2$)};
+\node[anchor=north west,align=left,font=\footnotesize,inner ysep=0pt] at (0,.02)
+  {At $W$, the map starts again. The first dot is at\\
+   $x_1'=W+x_1$, and the next is at $W+x_2$.};
+
+\begin{scope}[xshift=7.55cm]
+\node[anchor=west] at (0,2.75) {\textbf{B}\quad Fit the points across the map edge};
+\draw[black!65,line width=.35pt]
+  (-.59,2) -- (.95,2) (-.59,.7) -- (.95,.7)
+  (.95,.7) -- (.95,-.06) (5.65,.7) -- (5.65,-.06);
+\node[above,font=\footnotesize,inner sep=1.4pt] at (-.12,2) {$\mathit{north}$};
+\node[above,font=\footnotesize,inner sep=1.4pt] at (-.12,.7) {$\mathit{south}$};
+\draw[inkblue,dashed,thick] (.6,.38) rectangle (6.0,2.32);
+\draw[routeink,thick] (.95,.7) rectangle (5.65,2.0);
+\draw[gray,densely dotted] (3.31,.38) -- (3.31,2.32);
+\node[font=\footnotesize,anchor=south west,fill=white,inner sep=0.6pt] at (3.31,.77) {map edge};
+\draw[inkblue,thick] (.95,.7) -- (2.32,2) -- (4.25,1.8) -- (5.65,1.10);
+\foreach \x/\y/\id/\kind/\pos in {.95/.7/3/airport/right,2.32/2/4/sample/below right,4.25/1.8/1/sample/below left,5.65/1.1/2/airport/below left} {
+  \node[\kind] at (\x,\y) {};
+  \ifnum\id=3
+    \node[anchor=west,inner sep=0pt] at (1.33,.88) {$x_3$};
+  \else
+    \node[\pos,inner sep=2pt] at (\x,\y) {$x_{\id}$};
+  \fi
+}
+\node[anchor=west,text=inkblue,font=\footnotesize] at (6.02,2.29) {$\mathit{paddedBounds}$};
+\node[anchor=west,font=\footnotesize,text=routeink] (boundsLabel) at (6.1,1.7) {$\mathit{bounds}$};
+\draw[routeink,line width=.35pt,-{Stealth[length=1.3mm]}] (boundsLabel.west) -- (5.65,2);
+\draw[measure] (.95,.05) -- (5.65,.05) node[midway,fill=white] {$\mathit{width}$};
+\node[below,font=\footnotesize] at (.95,.03) {$\mathit{west}=x_3$};
+\end{scope}
+\end{tikzpicture}
+\caption{Algorithm~\ref{alg:bounds} for two airports (solid dots) and two sampled points (open dots). The route crosses the map edge from $x_3$ to $x_2$. The dashed box adds 128 map points on each side.}\label{fig:bounds-example}
+\end{minipage}\par
+
+\endgroup
+\newpage
+\subsection{How far out, and where should the route appear?}
+In Fig.~\ref{fig:map-fit}, the dashed brown box is $\mathit{paddedBounds}$ from Algorithm~\ref{alg:bounds}, with width $w$ and height $h$ in map points and center $\mathbf R$. It encloses all five airports and the sampled points along the flight paths, with 128 map points of space on each side. The whole map is $L$ points wide and $F$ points tall. In addition, $V$ is the distance from the bottom of the status bar to the top of the sheet. When fitting the route, HopFlight leaves a margin of 18 screen points on each side of the visible map and 20 screen points at both the top and the bottom. The blue arrows show the remaining width $a$ and height $b$, where we have $a=L-18-18=L-36$ points and $b=V-20-20=V-40$ points.
+
+\noindent\begin{minipage}[c]{.49\linewidth}\centering
+\captionsetup{type=figure}
+\mapCentersScreenshot
+\caption{Fitting the route}\label{fig:map-fit}
+\end{minipage}\hfill
+\begin{minipage}[c]{.49\linewidth}\raggedright
+To fit the route from left to right, each screen point must cover at least $w/a$ map points. From top to bottom, it must cover at least $h/b$. The larger of the two gives a scale that fits the whole route.
+\[
+\displaystyle s=\max\!\left(\frac{w}{a},\,\frac{h}{b}\right).
+\]
+
+The midpoint of the rectangle in Algorithm~\ref{alg:bounds} gives the route center in map points.
+\[
+\mathbf R=\left(\mathit{west}+\frac{\mathit{width}}2,\,
+                 \frac{\mathit{north}+\mathit{south}}2\right).
+\]
+HopFlight first measures $\mathbf d$ on the screen. If the visible area starts $t$ points below the top, its center is $t+V/2$ points down. The full map center is $F/2$ points down. Both lie at $x=L/2$, so the offset is
+\[
+\mathbf d=\left(0,\,\dfrac F2-\left(t+\dfrac V2\right)\right).
+\]
+HopFlight centers the map on $\mathbf C=\mathbf R+s\mathbf d$, where $s\mathbf d$ is the offset in map points. In screen coordinates,
+\[
+\begin{aligned}
+\mathbf C &= \left(\dfrac L2,\,t+\dfrac V2\right)+\mathbf d \\
+          &= \left(\dfrac L2,\,\dfrac F2\right) = \text{center of screen}.
+\end{aligned}
+\]
+\end{minipage}\par
+
+\subsection{Supplementary notes}
+With no airports selected, the map shows the whole world. With one airport, it shows roughly 120~km around that airport. With two or more, HopFlight fits the route above the sheet. Appendix~\ref{app:zoom} shows how we checked the fit against a pinch gesture.
+
+One other detail in Fig.~\ref{fig:map-fit} may need clarification. The narrow white strip of map below the rounded bottom edge of the Saved trips sheet shows Antarctica.
+
+\clearpage
+\section{Data storage}\label{sec:storage}
+HopFlight stores the airport directory and your saved trips on your iPhone. The directory comes with the app, so you can look up airports offline. When you save a trip, HopFlight keeps the flights, transfer times and fare on your phone so you can check them offline too.
+
+\lead{Where do the airport suggestions come from?}
+The app includes a file called \texttt{airline\_routes.json} with 4,038 airports and 59,291 outbound route records. For each airport code, the file lists the airport's name, city, country, time zone, coordinates and the destinations you can fly to from that airport. The project that provides this file collects its data from FlightsFrom.com.~\cite{directory}
+
+Once you type two characters, \texttt{AirportDirectory} searches the directory on your phone. It loads the file on the first search and keeps an index in memory for later searches. Exact airport codes come first, then exact city names, then other matches. For example, typing \texttt{icn} puts ICN first because the search ignores capitalization. The app shows up to 12 suggestions.
+
+The backend uses the same directory to choose a transfer airport. If it finds no complete itinerary from Hong Kong to Unalaska (HKG-DUT), it looks up which airports have flights to DUT and picks one to try (Section~\ref{sec:connections}). The directory shows which routes exist. To find flights and fares for your departure date, the backend sends the date and airport codes to SerpApi.
+
+\lead{What can you see after saving a trip?}
+Suppose you save the Hong Kong to Unalaska trip before going offline. When you reopen it, you can see the flight numbers, how long you have in Seattle overnight and the fare you saw when you saved the trip. HopFlight stores a JSON copy of the itinerary in a SwiftData record called \texttt{SavedTrip} on your iPhone.~\cite{swiftdata} Table~\ref{tab:store} lists its three fields.
+
+\begin{table}[ht]\centering\small
+\begin{tabularx}{\linewidth}{@{}llY@{}}\toprule
+Field & Swift type & How HopFlight uses it\\\midrule
+\texttt{key} & \texttt{String}, unique & Identifies the same itinerary across searches by its flights, the transfer where the second ticket starts (if any), the number of adults and the cabin class.\\
+\texttt{savedAt} & \texttt{Date} & Puts the most recently saved trip first in the list.\\
+\texttt{snapshot} & \texttt{Data} & Stores the flight legs, airports, transfers, total travel time, fare, currency, number of adults, cabin class and when the fare was checked.\\\bottomrule
+\end{tabularx}
+\caption{The three fields in a saved trip on the iPhone.}\label{tab:store}
+\end{table}
+
+The fare is separate from the key, so a price change alone does not make the same trip count as a new one. When you open the bookmark, you see the fare you saved and when it was checked.
+
+To remove a saved trip, tap the filled bookmark icon or swipe left on the trip in the list. If saving or deleting fails, HopFlight restores the previous state and shows an error. These records stay on your iPhone, so you can open saved trips offline. The server has no passenger or booking table.
+
+\clearpage
+\section{Programming languages and tools}
+Take a flight search from Hong Kong to Seoul as an example. You first choose the airports and enter your search criteria on the iPhone. We built these screens with SwiftUI. When you tap \textbf{Continue}, a Python service on the backend looks up flights for your chosen date. Once the results come back, the app draws the route on the map and lets you save the itinerary. We describe the tools in the order you encounter them during a search.
+
+\lead{Choosing airports and viewing the route on the iPhone}
+We wrote the HopFlight iOS app in Swift. The search form, flight results list and itinerary details page pass data between them using airport and flight types defined in Swift. SwiftUI builds these screens and displays a draggable sheet over the map. On the airport selection screen, SwiftUI provides the search field, the list of matching airports and the circular loading indicator you see while you wait.
+
+Suppose you want to type \texttt{ICN}. Each time the text changes, the app waits 250~ms before searching. If you type \texttt{IC} and add \texttt{N} within those 250~ms, the app cancels the planned search for \texttt{IC} and searches for \texttt{ICN} instead. In the results, the width of the airport-code column adjusts to the system text size. Even when a long airport name wraps onto a second line, the names still line up on the left.
+
+The SwiftUI interface also includes an interactive map and a native UIKit tab selector. MapKit draws each flight leg as a curve on the same \texttt{MKMapView}. The map always fills the screen, so when the sheet moves up or down, HopFlight can adjust the map to keep the airport markers above the sheet. The selector at the bottom of the screen is a UIKit \texttt{UISegmentedControl}. When you drag from \textbf{Find flights} to \textbf{Saved trips}, the selection indicator follows your finger.
+
+Foundation handles dates and time zones so that each leg shows departure and arrival times in the respective airport's local time on the day of travel. When you save a trip, Foundation encodes the itinerary as JSON and SwiftData saves it.
+
+\lead{How the system looks up fares after you tap Continue}
+The iPhone sends your search criteria to a Flask gateway deployed on Cloud Run. The gateway first verifies the Firebase App Check token, then calls the private flight service using its own Google service identity. Cloud Run checks whether that identity has permission to call the service.
+
+On the backend, FastAPI receives the request, and Pydantic defines the fields in the request and response. The itinerary planner, written in Python, asks SerpApi for flights and fares, checks which flights can form a complete itinerary and returns the results as JSON. At deployment, Secret Manager gives the backend the key it needs to call SerpApi.
+
+\lead{Building and testing on different iOS versions}
+We used Xcode to build HopFlight for the simulator and to sign the app for installation on an iPhone. We used Swift Package Manager to add the Firebase SDK and XCTest to run the data and gesture tests described in Section~\ref{sec:tests}.
+
+HopFlight supports iOS~17 and later. To keep the bottom controls in place, the app uses \texttt{safeAreaBar} on iOS~26 and later and \texttt{safeAreaInset} on earlier supported versions. Both work the same way. You can drag the sheet to any of three preset heights and complete a flight search. If you turn on Reduce Motion, the app skips the animation when it changes the sheet height in code. The separate \textit{Installation Guide} gives the steps for signing, deployment and debug registration.
+
+\clearpage
+\section{Test design and test results}\label{sec:tests}
+A live flight search confirms that the phone can receive a fare. The fare and departure time may change the next time we search. To test the transfer rules, we gave the backend the same flight times and fares on every run. On the iPhone, we used a temporary file to check which data we could read back after reopening the database. We used a simulator to check which parts of the interface moved when we dragged the sheet.
+
+\begin{table}[ht]\small\centering
+\begin{tabularx}{\linewidth}{@{}p{.21\linewidth}p{.18\linewidth}Y@{}}\toprule
+Test category & Result & What we checked\\\midrule
+iOS data models and map & 4 passed on each simulator & Does the app show each airport's local time, handle separate tickets and reopen saved trips? Does the map draw each flight leg and show the whole Pacific route above the sheet?\\
+iOS interface & 4 passed on each simulator & Can you select and swap airports and set search options? Does the app reject the same airport as both origin and destination? Do the bottom controls stay aligned when you drag the sheet or switch tabs?\\
+Private backend service & 20 passed & We used fixed provider responses to test whole-trip searches, self-transfers, airport lookup, provider errors and the optional Duffel adapter.\\
+Mobile gateway & 3 passed & Does the gateway reject requests with missing or invalid credentials or from an app outside its allowlist? Does it forward verified searches under its own identity and expose only the route-search endpoint?\\\bottomrule
+\end{tabularx}
+\caption{Automated test results. We ran the same eight iOS tests on two iPhone~17 simulators, one running iOS~26.2 and the other iOS~27.2.}\label{tab:test-results}
+\end{table}
+
+\lead{What counted as a pass?}
+\textbf{Can the traveler make the transfer?} In the backend test, the flight on the first ticket arrived in Anchorage (ANC) at 23:30. Two nonstop flights left the next day. The 00:30 flight allowed only 60 minutes to transfer, while the 02:00 flight allowed 150 minutes. The backend kept the 02:00 flight, added the two test fares (HKD~700 + HKD~220 = HKD~920) and marked ANC as the self-transfer airport. This confirmed that the backend applied the 90-minute minimum in Algorithm~\ref{alg:search} even when the transfer crossed midnight.
+
+\textbf{Can the traveler reopen a saved trip?} We saved an itinerary for two adults in business class, closed the SwiftData store and reopened the same file. The test read back one record and compared the decoded itinerary with the original, field by field. They matched. The test then deleted the record, opened the file a third time and confirmed that it contained zero trips.
+
+\textbf{Can the traveler see all five airports on the map?} In a window 393 screen points wide and 852 points tall, the visible map between the status bar and the sheet was 352 points tall. The test confirmed that the centers of all five airport markers on the Pacific route lay inside this area with space at the edges. It also compared the route midpoint with the center of the visible area. They were within two screen points of each other both horizontally and vertically.
+
+\lead{What did the live flight searches show?}
+On an iPhone~15~Pro, we searched for flights from Hong Kong to Seoul (HKG-ICN) for Nov~30, 2026. The results included a nonstop flight departing at 21:05 for HKD~883 and a flight departing at 13:40 for HKD~1,204. Opening the 13:40 result showed that it was Air Premia flight YP~802, arriving at 18:20 local time (Fig.~\ref{fig:guide}).
+
+On a simulator registered for debugging, we also searched for a trip from Hong Kong to Unalaska (HKG-DUT) for the same date. The itinerary had four flight legs. We opened the details and confirmed that Anchorage was marked as a self-transfer. The fares above were the quotes we saw during the live searches. Table~\ref{tab:test-results} lists the automated test results separately.
+
+\clearpage
+\section{User manual}\label{sec:manual}
+\subsection{A nonstop flight from Hong Kong to Seoul}
+Open \textbf{Find flights}. Tap \textbf{From}, type a city, airport name or code, then tap an entry. Repeat under \textbf{To}. The arrows between the fields swap the airports. For example, select HKG for Hong Kong and ICN for Seoul. Choose a departure date and open \textbf{Search options} if you want to change the number of adults, cabin or maximum stops. Tap \textbf{Continue} to look up fares.
+
+\begin{figure}[ht]\centering
+\screen{ios-flight-results.jpg}{(a) Compare departure times and fares.}\hfill
+\screen{ios-itinerary.jpg}{(b) Open one result to inspect its flight.}
+\caption{Hong Kong to Seoul on Nov 30, 2026. The iPhone shows the search results on the left and the selected 13:40 nonstop flight on the right.}\label{fig:guide}
+\end{figure}
+
+\lead{Inspect the selected flight}
+Tap the HKD~1,204 fare. Air Premia flight YP~802 leaves Hong Kong at 13:40 and lands at Incheon at 18:20. Both times are local. Seoul is one hour ahead of Hong Kong, so the flight takes 3 hours 40 minutes. Tap the map's expand button to inspect a stop and the crosshair to fit the route again.
+
+Tap the bookmark beside the airport codes to keep the itinerary and its quoted fare on the iPhone.
+
+If you see \textbf{No matching flights}, try another date or allow more stops. If you see an access or network error, reconnect and tap \textbf{Try again}. For a new debug installation, check the App Check registration in the chapter entitled \textit{Enable live flight search} in the \textit{Installation Guide} before repeating the search.
+
+\clearpage
+\subsection{A trip from Hong Kong to Unalaska with multiple transfers}\label{sec:unalaska}
+Keep Hong Kong (HKG) as the origin. Under \textbf{To}, enter \textbf{DUT} and select Unalaska (Dutch Harbor). Allow at least three stops to see the route shown here. We searched for one adult in economy on Nov 30, 2026, with the limit set to four stops.
+
+\figurename~\ref{fig:long-itinerary} shows a saved fare of HKD~16,439 for the route via Seoul Incheon, Seattle and Anchorage. It took 44 hours 10 minutes. A separate search found another three-stop itinerary for HKD~15,043. It took 27 hours 10 minutes, so the traveler could save 17 hours even with the same number of stops.
+
+\begin{figure}[ht]\centering
+\begin{minipage}[t]{.46\linewidth}\centering\includegraphics[height=85mm]{unalaska-itinerary.jpg}\par\small (a) The route, saved fare and first flight.\end{minipage}\hfill
+\begin{minipage}[t]{.46\linewidth}\centering\includegraphics[height=85mm]{unalaska-connections.jpg}\par\small (b) The remaining flights and layovers.\end{minipage}
+\caption{A saved Hong Kong to Unalaska itinerary on the iPhone. The map shows all five airports. Scrolling down shows the overnight layover in Seattle.}\label{fig:long-itinerary}
+\end{figure}
+
+\textbf{Check the time for each transfer.} The layover in Seoul Incheon is 1 hour 25 minutes. In Seattle, AS~120 arrives at 12:55 on Nov 30, 2026, and AS~402 leaves at 08:15 the next morning, a wait of 19 hours 20 minutes. In Anchorage, AS~402 arrives at 11:11 and VC~1103 leaves for Dutch Harbor at 14:35, a wait of 3 hours 24 minutes. Each time is local to the airport on its row.
+
+\textbf{Keep it for the trip.} Tap the bookmark at the top of the itinerary. Open \textbf{Saved trips} and tap the row to read the flight numbers and transfer times offline. Back returns to the list. Swipe left on the row or tap the filled bookmark in the details to remove it.
+
+\clearpage
+\section{Team roles and contributions}
+We wrote the code, the project report and the user installation guide together.
+
+\begin{tabularx}{\linewidth}{@{}Yr@{}}\toprule
+Member & Contribution (\%)\\\midrule
+YANG Xikun & 50\%\\
+BAUER Elijah Charles & 50\%\\\bottomrule
+\end{tabularx}
+
+\clearpage
+\phantomsection\addcontentsline{toc}{section}{References}
+\begin{thebibliography}{10}
+\bibitem{unalaskanames} City of Unalaska. \href{https://web.archive.org/web/20251028134713/https://www.unalaska.gov/community}{\textit{Is it “Unalaska” or “Dutch Harbor”?}} Wikipedia. \href{https://en.wikipedia.org/wiki/Unalaska,_Alaska}{\textit{Unalaska, Alaska}}.
+\bibitem{dutchharbornames} U.S. Geological Survey. \href{https://edits.nationalmap.gov/apps/gaz-domestic/public/summary/1418515}{\textit{Dutch Harbor}}, Geographic Names Information System, feature 1418515. The entry records the historical spelling Udakhta. The \href{https://nasledie-journal.ru/ru/journals/49/437.html}{\textit{Heritage Institute Journal}} gives the Russian form Датч-Харбор.
+\bibitem{aleutianatlas} The Decolonial Atlas. \href{https://decolonialatlas.wordpress.com/2017/09/13/unangam-tanangin/}{\textit{Unangam Tanangin - The Aleutian Islands}} (2017).
+\bibitem{orth} Donald J. Orth. \href{https://www.usgs.gov/publications/dictionary-alaska-place-names}{\textit{Dictionary of Alaska Place Names}}. U.S. Geological Survey, Professional Paper 567 (1967), entry for Amaknak Island.
+\bibitem{alaskalanguages} Alaska Native Language Center. \href{https://www.uaf.edu/anlc/languages-move/aleut.php}{\textit{Unangam Tunuu / Aleut}}. Alaska State Legislature. \href{https://www.akleg.gov/pdf/billfiles/SLAs/sl14pdfs/CH116.pdf}{\textit{Chapter 116, Session Laws of Alaska 2014}}, amending Alaska Statutes 44.12.310.
+\bibitem{unalaskahistory} City of Unalaska. \href{https://web.archive.org/web/20251109014109id_/https://www.unalaska.gov/sites/default/files/fileattachments/Planning\%20Commission/page/10389/unalaska_comprehensive_plan_adopted_02-22-2011.pdf}{\textit{Unalaska Comprehensive Plan 2020}} (2011), pgs. 9-10.
+\bibitem{unalaskaplan} City of Unalaska. \href{https://docs.google.com/gview?embedded=1\&url=https\%3A\%2F\%2Fwww.unalaska.gov\%2Fsites\%2Fdefault\%2Ffiles\%2Ffileattachments\%2FPolice\%2520Department\%2Fpage\%2F1135\%2F2025_mjhmp-approved.pdf}{\textit{Unalaska Multi-Jurisdictional Hazard Mitigation Plan}} (2025), pg. 15.
+\bibitem{mobile} Wei Lou. Lecture 5. \textit{Wireless Mobile Internet}. COMP4342 Mobile Computing, The Hong Kong Polytechnic University.
+\bibitem{firebase} Firebase. \href{https://firebase.google.com/docs/app-check/custom-resource-backend}{\textit{Verify App Check tokens from a custom backend}}.
+\bibitem{cloudrun} Google Cloud. \href{https://docs.cloud.google.com/run/docs/authenticating/service-to-service}{\textit{Authenticate service-to-service}}. Cloud Run service identities and ID tokens.
+\bibitem{security} Wei Lou. Lecture 8. \textit{Mobile and Wireless Security}. COMP4342 Mobile Computing, The Hong Kong Polytechnic University.
+\bibitem{serp} SerpApi. \href{https://serpapi.com/google-flights-api}{\textit{Google Flights API}}. Flight search parameters, prices, flight segments and layovers.
+\bibitem{swiftpathway} Apple. \href{https://developer.apple.com/swift/get-started/}{\textit{Swift Pathway}}. Apple Developer.
+\bibitem{objectivec} Apple. \href{https://developer.apple.com/library/archive/documentation/Cocoa/Conceptual/ProgrammingWithObjectiveC/Introduction/Introduction.html}{\textit{About Objective-C}}. Programming with Objective-C.
+\bibitem{swifttypes} Apple. \href{https://developer.apple.com/documentation/swift/choosing-between-structures-and-classes}{\textit{Choosing Between Structures and Classes}}. Swift documentation.
+\bibitem{swiftview} Apple. \href{https://developer.apple.com/documentation/swiftui/view}{\textit{View}}. SwiftUI documentation.
+\bibitem{swiftcodable} Apple. \href{https://developer.apple.com/documentation/swift/codable}{\textit{Codable}}. Swift documentation.
+\bibitem{swiftdata} Apple. \href{https://developer.apple.com/documentation/swiftdata/preserving-your-apps-model-data-across-launches}{\textit{Preserving your app's model data across launches}}. SwiftData documentation.
+\bibitem{glasslaunch} Apple. \href{https://www.apple.com/newsroom/2025/06/apple-introduces-a-delightful-and-elegant-new-software-design/}{\textit{Apple introduces a delightful and elegant new software design}}. Apple Newsroom, June 9, 2025.
+\bibitem{glassintro} Apple. \href{https://developer.apple.com/videos/play/wwdc2025/219/}{\textit{Meet Liquid Glass}} and \href{https://developer.apple.com/videos/play/wwdc2025/356/}{\textit{Get to know the new design system}}. WWDC25.
+\bibitem{glasscustom} Apple. \href{https://developer.apple.com/documentation/swiftui/applying-liquid-glass-to-custom-views}{\textit{Applying Liquid Glass to custom views}}. SwiftUI documentation.
+\bibitem{edge} Apple. \href{https://developer.apple.com/documentation/swiftui/view/scrolledgeeffectstyle(_:for:)}{\textit{scrollEdgeEffectStyle(\_:for:)}}. SwiftUI documentation.
+\bibitem{location} Wei Lou. Lecture 7. \textit{Location Based Services}. COMP4342 Mobile Computing, The Hong Kong Polytechnic University.
+\bibitem{directory} Jonty and contributors. \href{https://github.com/Jonty/airline-route-data}{\textit{airline-route-data}}. Airport directory and outbound route data collected from FlightsFrom.com.
+\bibitem{mapkit} Apple. \href{https://developer.apple.com/documentation/mapkit/mkmapview}{\textit{MKMapView}}. MapKit documentation.
+\end{thebibliography}
+
+\appendix
+\clearpage
+\section{\textit{Liquid Glass} layout problems and fixes}\label{app:glass}
+\lead{The bottom button moved when the sheet expanded}
+We first aligned the \textbf{Continue} button with the bottom-right corner of the floating sheet. When we dragged the sheet up, the gap between the button and the bottom of the sheet stayed the same, but the button's position on the screen changed. We could see its top edge move with the sheet.
+
+We now choose where the button should sit near the bottom-right corner of the window, then convert that position to the sheet's own coordinates. Let $q$ be the width of the sheet in its own coordinates divided by its width on the screen. The sheet's bottom-right corner is at $(x_r,y_b)$ on the screen, and we want the button's bottom-right corner at $(x_a,y_a)$. The right and bottom margins inside the sheet are therefore
+\[
+p_{\mathrm{trailing}}=q(x_r-x_a),\qquad p_{\mathrm{bottom}}=q(y_b-y_a).
+\]
+
+In the compact layout, we first account for the system safe area, then place the button's bottom-right corner 28 screen points in from the right and bottom edges. The text and icons in each control determine the height of the tab selector and the \textbf{Continue} button.
+
+The UI test drags the sheet up. It first confirms that the sheet title has moved up, then checks the top, bottom and right edges of \textbf{Continue}. Each edge must stay within one screen point of its position before the drag. The test also checks that the tab selector keeps its width.
+
+\lead{Hiding Continue moved the tab selector}
+When we switched to \textbf{Saved trips}, removing \textbf{Continue} from the bottom row let the tab selector on the left expand into the empty space. The bookmark icon the traveler had just tapped moved with it.
+
+We now hide \textbf{Continue} and disable taps on it while keeping its place in the row. When you switch to \textbf{Saved trips}, the bookmark icon stays where you tapped it. We compared the center of each tab before and after the switch. We also checked that dragging a finger from one tab to the other switched pages. Fig.~\ref{fig:controls} shows the bottom row after switching to each page.
+
+\lead{The glass controls blended together and the route ran behind the title blur}
+When two glass controls sat too close together, their outlines appeared to merge. We left a visible gap between the tab selector and \textbf{Continue} and gave each of the two map actions its own circular button. When you switch tabs, the native segmented control moves the selection indicator. When you press a button, the system glass button style gives visual feedback. This preserves Apple's \textit{Liquid Glass} interactions while making it clear where to switch pages and where to continue the search.~\cite{glasscustom}
+
+The itinerary details page had another problem. The map preview at the top is short. When we centered the route in it, the line could fall directly behind the blurred area beneath the navigation title. We therefore leave space at the top of the preview. We take the larger of two values: the existing top inset plus 12 screen points, or 42\% of the map height. On the expanded map, we use the top inset plus 16 screen points. This lets both views keep the gradual blur behind the title while leaving the route clearly visible.
+
+\clearpage
+\section{A Pacific route}\label{app:zoom}
+\begin{figure}[ht]\centering
+\sbox{\fitObservations}{\begin{minipage}[c]{.63\linewidth}\raggedright\setlength{\parskip}{.6\baselineskip}
+Our original overview page could not show Hong Kong International Airport (HKG) and Seattle-Tacoma International Airport (SEA) at the same time. HKG was the westernmost airport on the route and SEA was the easternmost. We initially thought the flat map had reached its zoom limit. But a two-finger pinch on the same iPhone simulator showed that we could zoom out even further. The horizontal distance between HKG and SEA fell from 560 to 352 points on a 402-point-wide screen. In the end, both airports fit on the same screen.
+
+After the fix, the centers of the HKG and SEA markers were at $x=18$ and $x=383$, about 18 points from either edge. All five airports were visible above the sheet. Pinching reduced the gap from 365 to 352 points. Tapping \textbf{Fit route} restored the 365-point fit, with room to zoom out further.
+\end{minipage}}%
+\usebox{\fitObservations}\hfill
+\begin{minipage}[c]{.34\linewidth}\centering\small
+\setlength{\comparisonImageHeight}{\dimexpr(\ht\fitObservations+\dp\fitObservations-2\baselineskip-2mm)/2\relax}
+\vbox{\offinterlineskip
+\hbox to \linewidth{\hfil\includegraphics[height=\comparisonImageHeight,width=\linewidth,keepaspectratio]{ios-map-before.jpg}\hfil}
+\hbox to \linewidth{\hfil\strut Earlier automatic fit\hfil}
+\vskip 2mm
+\hbox to \linewidth{\hfil\includegraphics[height=\comparisonImageHeight,width=\linewidth,keepaspectratio]{ios-map-after.jpg}\hfil}
+\hbox to \linewidth{\hfil\strut Corrected automatic fit\hfil}}
+\end{minipage}
+\caption{The same area of the simulator screen before and after the correction. Zooming out further brings the departure airport (HKG) into view on the left and the easternmost transfer airport (SEA) into view on the right.}\label{fig:mapfix}
+\end{figure}
+
+\lead{What changed in the implementation}
+\noindent\begin{minipage}[c]{.49\linewidth}\centering\scalebox{.94}{\mapCentersScreenshot}
+\end{minipage}\hfill
+\begin{minipage}[c]{.49\linewidth}\raggedright
+The map measures $L$ by $F$ screen points. The short arrow marks the visible height $V$ above the sheet. The upper dot marks the route midpoint $\mathbf R$. The arrow $\mathbf d$ leads down to the full map center, where $\mathbf C=\mathbf R+s\mathbf d$ appears.
+
+\medskip
+Algorithm~\ref{alg:fit} divides the route dimensions (brown $w,h$, in map points) by the available screen dimensions (blue $a,b$, in screen points). The larger ratio gives the scale $s$. The app briefly shortens the map view to fit the route. If MapKit uses a different scale, the app adjusts the center before restoring the full-screen map in the same layout pass. \cite{mapkit}
+\end{minipage}\par
+
+\begin{algorithm}[H]
+\small
+\caption{Fit a full-screen map above a floating sheet}\label{alg:fit}
+\KwIn{Route bounds $(w,h,\mathbf R)$; full and visible frames; map width $L$, visible height $V$, usable size $a\times b$}
+$\displaystyle s\gets\max\!\left(\frac{w}{a},\,\frac{h}{b}\right)$\;
+save the full frame and clear the map margins\;
+set viewport height to $\min(V,L)$ and lay out the map\;
+$\mathbf d \gets \operatorname{center}(\text{full frame})-\operatorname{center}(\text{visible frame})$\;
+$\mathbf C\gets\mathbf R+s\mathbf d$\;
+\FitRect{$\mathbf C$, $s$}\;
+$\displaystyle \hat{s}\gets\frac{\text{actual visible width in map points}}{\text{viewport width in screen points}}$\;
+\If{$|\hat{s}-s|>0.001s$}{
+  $\mathbf C\gets\mathbf R+\hat{s}\mathbf d$\;
+  \FitRect{$\mathbf C$, $\hat{s}$}\;
+}
+restore the full frame and lay out the map\;
+apply the margins for the visible area\;
+\end{algorithm}
+
+\end{document}

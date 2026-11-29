@@ -1,0 +1,25 @@
+\contentsline {section}{\numberline {1}Project overview}{2}{section.1}%
+\contentsline {section}{\numberline {2}System design}{3}{section.2}%
+\contentsline {subsection}{\numberline {2.1}Architecture and components}{3}{subsection.2.1}%
+\contentsline {subsection}{\numberline {2.2}Flight search and transfers}{4}{subsection.2.2}%
+\contentsline {subsection}{\numberline {2.3}Swift concepts}{5}{subsection.2.3}%
+\contentsline {subsection}{\numberline {2.4}Mobile-side class diagrams}{6}{subsection.2.4}%
+\contentsline {subsection}{\numberline {2.5}Server-side class diagram}{7}{subsection.2.5}%
+\contentsline {section}{\numberline {3}UI design on iPhone}{8}{section.3}%
+\contentsline {subsection}{\numberline {3.1}\textit {Liquid Glass}}{8}{subsection.3.1}%
+\contentsline {subsection}{\numberline {3.2}UI structure}{8}{subsection.3.2}%
+\contentsline {subsection}{\numberline {3.3}Two destinations and one action}{9}{subsection.3.3}%
+\contentsline {section}{\numberline {4}Drawing and fitting the route}{10}{section.4}%
+\contentsline {subsection}{\numberline {4.1}Which part of the world does the trip cover?}{10}{subsection.4.1}%
+\contentsline {subsection}{\numberline {4.2}How far out, and where should the route appear?}{11}{subsection.4.2}%
+\contentsline {subsection}{\numberline {4.3}Supplementary notes}{11}{subsection.4.3}%
+\contentsline {section}{\numberline {5}Data storage}{12}{section.5}%
+\contentsline {section}{\numberline {6}Programming languages and tools}{13}{section.6}%
+\contentsline {section}{\numberline {7}Test design and test results}{14}{section.7}%
+\contentsline {section}{\numberline {8}User manual}{15}{section.8}%
+\contentsline {subsection}{\numberline {8.1}A nonstop flight from Hong Kong to Seoul}{15}{subsection.8.1}%
+\contentsline {subsection}{\numberline {8.2}A trip from Hong Kong to Unalaska with multiple transfers}{16}{subsection.8.2}%
+\contentsline {section}{\numberline {9}Team roles and contributions}{17}{section.9}%
+\contentsline {section}{References}{18}{section*.15}%
+\contentsline {section}{\numberline {A}\textit {Liquid Glass} layout problems and fixes}{19}{appendix.A}%
+\contentsline {section}{\numberline {B}A Pacific route}{20}{appendix.B}%
